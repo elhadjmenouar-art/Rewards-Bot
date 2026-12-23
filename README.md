@@ -1,1 +1,1 @@
-# Rewards-Bot
+# Bounty Scout
