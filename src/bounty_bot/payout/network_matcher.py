@@ -82,8 +82,8 @@ def detect_payout_network(
             matched_signals=tuple(net.value for net in matched_supported),
             conflicting_networks=conflicts,
             warning=(
-                "Multiple or conflicting payout networks detected "
-                f"({', '.join(conflicts)}). No wallet will be attached automatically."
+                "تم رصد شبكات دفع متعددة أو متعارضة "
+                f"({', '.join(conflicts)}). لن يُرفق أي عنوان محفظة تلقائياً منعاً للخلط."
             ),
             should_attach_wallet=False,
         )
@@ -94,8 +94,9 @@ def detect_payout_network(
             confidence="unsupported",
             conflicting_networks=tuple(sorted(matched_unsupported)),
             warning=(
-                f"Unsupported payout rail detected ({', '.join(sorted(matched_unsupported))}). "
-                "TRC20/BEP20/POLYGON wallets will NOT be attached."
+                "تم رصد شبكة أو وسيلة دفع غير مدعومة في Binance "
+                f"({', '.join(sorted(matched_unsupported))}). "
+                "لن تُرفق محافظ TRC20 أو BEP20 أو POLYGON."
             ),
             should_attach_wallet=False,
         )
@@ -103,7 +104,10 @@ def detect_payout_network(
     return PayoutDetection(
         network=PayoutNetwork.UNKNOWN,
         confidence="none",
-        warning="No explicit payout network detected. Manual verification required.",
+        warning=(
+            "لم تُذكر شبكة دفع مؤكدة صراحةً في نص القضية "
+            "(لن يُرفق أي عنوان محفظة تلقائياً؛ تحقق يدوياً)."
+        ),
         should_attach_wallet=False,
     )
 

@@ -179,3 +179,61 @@ def test_apply_freshness_qualifier() -> None:
     # Skip when disabled.
     assert apply_freshness_qualifier(q, None, now=fixed_now) == q
     assert apply_freshness_qualifier(q, 0, now=fixed_now) == q
+
+
+def test_blocks_translation_and_localization_tasks() -> None:
+    engine = _engine()
+    ko_task = _make_candidate(
+        title="Add Korean translation README.ko.md",
+        body="Translate README into Korean. Reward: $50. Run pytest.",
+        labels=["docs", "bounty"],
+    )
+    decision = engine.evaluate_preliminary(ko_task)
+    assert decision.accepted is False
+    assert decision.reason == "unverifiable-translation-task"
+
+    i18n_task = _make_candidate(
+        title="Update strings",
+        labels=["i18n", "bounty"],
+    )
+    assert engine.evaluate_preliminary(i18n_task).reason == "unverifiable-translation-task"
+
+
+def test_blocks_general_docs_without_automated_checks() -> None:
+    docs_no_checks = _make_candidate(
+        language="Markdown",
+        title="Update README introduction text",
+        body="Please improve the wording of the intro section. Reward: $40.",
+        labels=["docs", "bounty"],
+    )
+    decision = _engine().evaluate_preliminary(docs_no_checks)
+    assert decision.accepted is False
+    assert decision.reason == "unverifiable-docs-no-checks"
+
+
+def test_blocks_unsupported_binance_payout_rail_and_allows_unknown_when_verifiable() -> None:
+    from bounty_bot.models import PayoutDetection, PayoutNetwork
+
+    engine = _engine()
+    stripe_task = _make_candidate(
+        payout=PayoutDetection(
+            network=PayoutNetwork.UNSUPPORTED,
+            confidence="unsupported",
+            conflicting_networks=("Stripe/Fiat",),
+            warning="غير مدعومة",
+            should_attach_wallet=False,
+        )
+    )
+    decision = engine.evaluate_preliminary(stripe_task)
+    assert decision.accepted is False
+    assert decision.reason == "unsupported-payout-rail:Stripe/Fiat"
+
+    unknown_task = _make_candidate(
+        payout=PayoutDetection(
+            network=PayoutNetwork.UNKNOWN,
+            confidence="none",
+            warning="لم تُذكر شبكة دفع مؤكدة",
+            should_attach_wallet=False,
+        )
+    )
+    assert engine.evaluate_preliminary(unknown_task).accepted is True

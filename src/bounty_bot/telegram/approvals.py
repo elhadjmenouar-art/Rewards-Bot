@@ -89,6 +89,40 @@ def _check_mark(value: bool | None) -> str:
     return "غير متاح"
 
 
+def classify_task_type_ar(candidate: BountyCandidate, draft: DraftPR) -> str:
+    """Return a concise Arabic label describing the task category."""
+    labels_lower = {lbl.strip().lower() for lbl in candidate.labels}
+    title_lower = candidate.title.lower()
+    files_lower = [f.lower() for f in draft.changed_files]
+
+    if re.search(r"\b(translat|i18n|l10n|localiz)\w*", title_lower) or any(
+        re.search(r"readme\.[a-z]{2}(?:-[a-z]{2})?\.md$", path) for path in files_lower
+    ):
+        return "توثيق وترجمة"
+    if (labels_lower & {"test", "tests", "testing"}) or (
+        files_lower and all("test" in path for path in files_lower)
+    ):
+        return "اختبار"
+    if (labels_lower & {"ci", "chore", "lint", "typing"}) or any(
+        path.startswith(".github/") or path.endswith((".toml", ".yaml", ".yml"))
+        for path in files_lower
+    ):
+        return "إعدادات وCI"
+    if (labels_lower & {"docs", "documentation"}) or (
+        files_lower and all(path.endswith((".md", ".mdx", ".rst")) for path in files_lower)
+    ):
+        return "توثيق"
+    if (labels_lower & {"bug", "bugfix", "fix"}) or re.search(
+        r"\b(bug|fix|error|crash|regression)\b", title_lower
+    ):
+        return "إصلاح كود"
+    if (labels_lower & {"enhancement", "feature"}) or re.search(
+        r"\b(add|feat|support|implement)\b", title_lower
+    ):
+        return "تطوير ميزة"
+    return "مهمة برمجية"
+
+
 def format_approval_card(
     *,
     candidate: BountyCandidate,
@@ -102,10 +136,11 @@ def format_approval_card(
         masked = mask_wallet(wallet_preview)
         payout_line = f"الشبكة: {payout.network.value} (مطابقة دقيقة · {masked})"
     elif payout and payout.warning:
-        payout_line = f"الشبكة: تحذير — {payout.warning}"
+        payout_line = f"تنبيه الشبكة: {payout.warning}"
     else:
-        payout_line = "الشبكة: غير محددة (لن يُرفق أي عنوان محفظة)"
+        payout_line = "تنبيه الشبكة: لم تُذكر شبكة دفع مؤكدة صراحةً (لن يُرفق أي عنوان محفظة تلقائياً)."
 
+    task_type = classify_task_type_ar(candidate, draft)
     reward_str = f"${candidate.reward_usd:.0f}" if candidate.reward_usd is not None else "غير محدد"
     files_str = ", ".join(draft.changed_files) if draft.changed_files else "بدون تعديل ملفات بعد"
 
@@ -122,6 +157,7 @@ def format_approval_card(
         f"فرصة مكافأة جديدة [{candidate.feasibility_score:.0f}/100]",
         f"المستودع: {candidate.repo_full_name}#{candidate.issue_number}",
         f"العنوان: {candidate.title}",
+        f"نوع المهمة: {task_type}",
         f"المكافأة: {reward_str} | المنافسة (PRs): {candidate.competing_prs_count}",
         payout_line,
         "",

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from bounty_bot.config import SourcesConfig, ThresholdsConfig
-from bounty_bot.models import BountyCandidate
+from bounty_bot.models import BountyCandidate, PayoutNetwork
 
 # Contextual bounty amount patterns (avoids random "$1" prices in unrelated prose).
 _CONTEXT_REWARD_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -23,6 +23,22 @@ _CONTEXT_REWARD_PATTERNS: tuple[re.Pattern[str], ...] = (
 
 _DOCS_HINT_RE = re.compile(
     r"\b(readme|docs?|documentation|typo|markdown|guide|tutorial|example|changelog)\b",
+    re.IGNORECASE,
+)
+
+# Multi-language translation/localization tasks require human fluency and cannot be auto-verified.
+_TRANSLATION_RE = re.compile(
+    r"(\b(?:translat\w*|i18n|l10n|localiz\w*|localis\w*|multi[-_\s]?lang(?:uage|ual)?)\b"
+    r"|readme\.[a-z]{2}(?:-[a-z]{2})?\.md\b"
+    r"|翻译|翻訳|번역|traducción|ترجمة)",
+    re.IGNORECASE,
+)
+
+# Evidence that a task has automated checks/tests/verifiable acceptance criteria.
+_AUTO_CHECK_RE = re.compile(
+    r"\b(pytest|vitest|jest|mocha|unittest|unit\s+tests?|integration\s+tests?|test\s+suite|"
+    r"github\s+actions|\bci\b|ruff|eslint|mypy|tsc|assert|check\s+script|lint(?:ing|er)?|"
+    r"reproduce|expected\s+behavior|traceback)\b",
     re.IGNORECASE,
 )
 
@@ -128,6 +144,16 @@ class FilterEngine:
             if keyword in lowered_text:
                 return FilterDecision(False, f"blocked-keyword:{keyword}")
 
+        # Binance-compatible payout guard: auto-reject explicitly unsupported rails/networks.
+        if candidate.payout is not None and candidate.payout.network == PayoutNetwork.UNSUPPORTED:
+            rails = ",".join(candidate.payout.conflicting_networks) or "unsupported"
+            return FilterDecision(False, f"unsupported-payout-rail:{rails}")
+
+        # Reject human multi-language translation / localization tasks (require native review).
+        translation_context = f"{candidate.title}\n{' '.join(candidate.labels)}"
+        if _TRANSLATION_RE.search(translation_context):
+            return FilterDecision(False, "unverifiable-translation-task")
+
         if candidate.repo_stars < self.thresholds.min_repo_stars:
             return FilterDecision(False, f"low-stars:{candidate.repo_stars}")
 
@@ -147,6 +173,10 @@ class FilterEngine:
             candidate.language, candidate.title, candidate.body
         )
         is_docs_issue = bool(_DOCS_HINT_RE.search(f"{candidate.title}\n{candidate.labels}"))
+        has_auto_checks = bool(_AUTO_CHECK_RE.search(f"{candidate.title}\n{candidate.body}"))
+        if is_docs_issue and not has_auto_checks:
+            return FilterDecision(False, "unverifiable-docs-no-checks")
+
         if normalized_lang is None:
             if not is_docs_issue:
                 return FilterDecision(False, "unknown-language")

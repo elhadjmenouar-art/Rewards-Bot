@@ -177,3 +177,61 @@ def test_format_scout_summary_includes_all_sources_and_zero_state() -> None:
     assert "algora_verified_orgs" in text
     assert "official_repo_bounty" in text
     assert "ENABLE_EXTERNAL_PR=false" in text
+
+
+def test_classify_task_type_ar_and_unknown_network_warning() -> None:
+    from bounty_bot.telegram.approvals import classify_task_type_ar
+
+    now = datetime.now(UTC)
+    bug_candidate = BountyCandidate(
+        repo_full_name="org/repo",
+        issue_number=11,
+        issue_url="https://github.com/org/repo/issues/11",
+        title="Fix crash in parser",
+        labels=["bug"],
+        reward_usd=80.0,
+        source="opire",
+        created_at=now,
+        updated_at=now,
+        feasibility_score=78.0,
+        payout=PayoutDetection(
+            network=PayoutNetwork.UNKNOWN,
+            confidence="none",
+            warning="لم تُذكر شبكة دفع مؤكدة صراحةً في نص القضية.",
+            should_attach_wallet=False,
+        ),
+    )
+    bug_draft = DraftPR(
+        issue_key="org/repo#11",
+        branch_name="fix/issue-11",
+        pr_title="fix: avoid parser crash",
+        pr_body="Fix crash",
+        changed_files=["src/parser.py"],
+        patch_path="drafts/org_repo_11.patch",
+        lint_passed=True,
+        tests_passed=True,
+        secret_scan_passed=True,
+        summary="إصلاح انهيار المحلل عند القيم الفارغة في src/parser.py",
+        risk_notes="تعديل محدود ومغطى بالاختبارات.",
+    )
+    assert classify_task_type_ar(bug_candidate, bug_draft) == "إصلاح كود"
+
+    test_draft = bug_draft.model_copy(update={"changed_files": ["tests/test_parser.py"]})
+    assert classify_task_type_ar(bug_candidate, test_draft) == "اختبار"
+
+    only_test_candidate = bug_candidate.model_copy(
+        update={"title": "Add unit coverage", "labels": ["tests"]}
+    )
+    assert classify_task_type_ar(only_test_candidate, test_draft) == "اختبار"
+
+    card = format_approval_card(
+        candidate=bug_candidate,
+        draft=bug_draft,
+        wallet_preview=None,
+        external_pr_enabled=False,
+    )
+    assert "نوع المهمة: إصلاح كود" in card
+    assert "تنبيه الشبكة:" in card
+    assert "لم تُذكر شبكة دفع مؤكدة" in card
+    assert "إصلاح انهيار المحلل" in card
+    assert "تعديل محدود ومغطى بالاختبارات." in card

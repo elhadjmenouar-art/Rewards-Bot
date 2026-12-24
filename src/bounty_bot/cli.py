@@ -264,6 +264,9 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                     updated_at=candidate.updated_at.isoformat(),
                     payout_network=payout_net,
                     should_attach_wallet=should_attach,
+                    source=candidate.source,
+                    reward_usd=candidate.reward_usd,
+                    feasibility_score=candidate.feasibility_score,
                 )
 
                 if tg_client is not None and settings.telegram_chat_id:

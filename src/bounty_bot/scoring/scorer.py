@@ -61,20 +61,35 @@ class FeasibilityScorer:
         clarity_ratio += min(0.4, hints_found * 0.2)
         clarity_pts = min(1.0, clarity_ratio) * self.weights.spec_clarity
 
-        # 5. Verifiability (preferred labels like bug/test/docs/typing/lint).
+        # 5. Verifiability (strongly favor code/test/CI/bug tasks over general docs).
         label_set = {lbl.lower() for lbl in candidate.labels}
+        code_test_labels = {"bug", "test", "tests", "testing", "typing", "lint", "ci"}
+        docs_only_labels = {"docs", "documentation"}
         preferred_hits = len(label_set & self.preferred_labels)
-        verifiability_ratio = min(1.0, 0.3 + preferred_hits * 0.35)
-        verifiability_pts = verifiability_ratio * self.weights.verifiability
+        code_hits = len(label_set & code_test_labels)
+        has_test_mention = bool(
+            re.search(
+                r"\b(pytest|vitest|jest|unittest|unit\s+tests?|ci|assert|traceback)\b",
+                body,
+                re.IGNORECASE,
+            )
+        )
+        verifiability_ratio = 0.25 + preferred_hits * 0.25 + code_hits * 0.2
+        if has_test_mention:
+            verifiability_ratio += 0.25
+        if (label_set & docs_only_labels) and not code_hits and not has_test_mention:
+            verifiability_ratio = max(0.0, verifiability_ratio - 0.35)
+        verifiability_pts = min(1.0, verifiability_ratio) * self.weights.verifiability
 
-        # 6. Payout clarity (trusted bot + exact supported network).
-        payout_ratio = 0.2
-        if candidate.trusted_bot_confirmed:
-            payout_ratio += 0.5
-        if candidate.payout and candidate.payout.should_attach_wallet:
-            payout_ratio += 0.3
-        elif candidate.payout and candidate.payout.network == PayoutNetwork.UNSUPPORTED:
-            payout_ratio = max(payout_ratio, 0.4)
+        # 6. Payout clarity (trusted bot + exact Binance-supported network; 0 for unsupported).
+        if candidate.payout and candidate.payout.network == PayoutNetwork.UNSUPPORTED:
+            payout_ratio = 0.0
+        else:
+            payout_ratio = 0.2
+            if candidate.trusted_bot_confirmed:
+                payout_ratio += 0.5
+            if candidate.payout and candidate.payout.should_attach_wallet:
+                payout_ratio += 0.3
         payout_pts = min(1.0, payout_ratio) * self.weights.payout_clarity
 
         total = (

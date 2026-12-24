@@ -157,6 +157,9 @@ class StateStore:
         payout_network: PayoutNetwork,
         should_attach_wallet: bool,
         telegram_message_id: int | None = None,
+        source: str = "",
+        reward_usd: float | None = None,
+        feasibility_score: float = 0.0,
     ) -> PendingApproval:
         """Register an item awaiting explicit human button approval on Telegram."""
         short_id = generate_short_id()
@@ -178,7 +181,10 @@ class StateStore:
             issue_key=issue_key,
             status=IssueStatus.PENDING_APPROVAL,
             updated_at=updated_at,
+            source=source,
+            reward_usd=reward_usd,
             payout_network=payout_network,
+            feasibility_score=feasibility_score,
             reason="Awaiting explicit Telegram approval",
         )
         self.state.pending_approvals[short_id] = approval

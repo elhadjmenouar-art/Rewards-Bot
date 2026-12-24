@@ -61,3 +61,22 @@ def test_ranks_high_value_low_competition_first() -> None:
     ranked = scorer.rank([weaker, strong], limit=4)
     assert ranked[0].issue_number == 1
     assert strong.feasibility_score > weaker.feasibility_score
+
+
+def test_prefers_verifiable_code_task_over_docs_only() -> None:
+    scorer = FeasibilityScorer(
+        load_scoring_config(Path("config/scoring.yaml")),
+        load_sources_config(Path("config/sources.yaml")),
+    )
+    code_task = _candidate(
+        10,
+        labels=["bug", "tests"],
+        body="Steps to reproduce:\nRun pytest tests/test_x.py\nExpected behavior: pass\n"
+        + ("context " * 50),
+    )
+    docs_task = _candidate(
+        11,
+        labels=["docs"],
+        body="Update guide section wording.\n" + ("context " * 50),
+    )
+    assert scorer.score(code_task) > scorer.score(docs_task)
