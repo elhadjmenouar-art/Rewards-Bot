@@ -1079,7 +1079,7 @@
     "requests": 4
   },
   "last_scout_run": "2026-12-24T11:31:35.152583+00:00",
-  "last_poll_run": null,
+  "last_poll_run": "2026-12-24T17:41:09.866379+00:00",
   "last_scout_summary": {
     "raw_total": 46,
     "passed_total": 4,
