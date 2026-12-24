@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from github import Auth, Github, GithubException, RateLimitExceededException
 from github.Issue import Issue
@@ -18,6 +18,8 @@ from bounty_bot.payout.network_matcher import detect_payout_network
 
 logger = logging.getLogger(__name__)
 
+_CREATED_QUALIFIER_RE = re.compile(r"\bcreated:", re.IGNORECASE)
+
 
 def _ensure_utc(dt: datetime | None) -> datetime:
     if dt is None:
@@ -25,6 +27,22 @@ def _ensure_utc(dt: datetime | None) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=UTC)
     return dt.astimezone(UTC)
+
+
+def apply_freshness_qualifier(
+    query: str,
+    max_issue_age_days: int | None,
+    *,
+    now: datetime | None = None,
+) -> str:
+    """Append a dynamic `created:>=YYYY-MM-DD` qualifier unless already specified."""
+    if max_issue_age_days is None or max_issue_age_days <= 0:
+        return query
+    if _CREATED_QUALIFIER_RE.search(query):
+        return query
+    current = now or datetime.now(UTC)
+    cutoff = (current - timedelta(days=max_issue_age_days)).strftime("%Y-%m-%d")
+    return f"{query.strip()} created:>={cutoff}"
 
 
 class GitHubScout:
@@ -36,9 +54,11 @@ class GitHubScout:
         *,
         github_token: str | None = None,
         max_per_query: int = 15,
+        max_issue_age_days: int | None = None,
     ) -> None:
         self.sources = sources
         self.max_per_query = max_per_query
+        self.max_issue_age_days = max_issue_age_days
         auth = Auth.Token(github_token) if github_token else None
         self.client = Github(auth=auth, per_page=max_per_query, retry=1)
 
@@ -194,8 +214,9 @@ class GitHubScout:
             source_pre_rejected[source_name] = 0
             source_enriched[source_name] = 0
             for query in cfg.queries:
+                effective_query = apply_freshness_qualifier(query, self.max_issue_age_days)
                 try:
-                    issues = self._search_issues(query)
+                    issues = self._search_issues(effective_query)
                 except RateLimitExceededException:
                     logger.warning("Rate limit reached on source %s.", source_name)
                     if source_name not in rate_limited_sources:

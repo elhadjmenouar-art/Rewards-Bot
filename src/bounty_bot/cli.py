@@ -78,7 +78,11 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
 
     runtime_secrets = settings.runtime_secret_values()
     gh_token = settings.github_token.get_secret_value() if settings.github_token else None
-    scout = GitHubScout(sources, github_token=gh_token)
+    scout = GitHubScout(
+        sources,
+        github_token=gh_token,
+        max_issue_age_days=scoring.thresholds.max_issue_age_days,
+    )
     filters = FilterEngine(sources, scoring.thresholds)
     scorer = FeasibilityScorer(scoring, sources)
 

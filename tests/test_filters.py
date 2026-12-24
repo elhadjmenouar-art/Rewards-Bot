@@ -162,3 +162,20 @@ def test_github_scout_skips_extra_api_calls_when_pre_rejected() -> None:
     assert reason == "low-stars:2"
     assert called["prs"] == 0
     assert called["comments"] == 0
+
+
+def test_apply_freshness_qualifier() -> None:
+    from bounty_bot.discovery.github_scout import apply_freshness_qualifier
+
+    fixed_now = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
+    q = 'is:issue is:open label:"💎 Bounty" archived:false'
+    assert (
+        apply_freshness_qualifier(q, 60, now=fixed_now)
+        == 'is:issue is:open label:"💎 Bounty" archived:false created:>=2026-10-25'
+    )
+    # Preserve explicit created: qualifier if already configured.
+    explicit = f"{q} created:>=2026-12-01"
+    assert apply_freshness_qualifier(explicit, 60, now=fixed_now) == explicit
+    # Skip when disabled.
+    assert apply_freshness_qualifier(q, None, now=fixed_now) == q
+    assert apply_freshness_qualifier(q, 0, now=fixed_now) == q
