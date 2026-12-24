@@ -22,8 +22,8 @@ weights:
 
 # Strict Groq free-tier budget protection (updated for tightened Dec 2026 caps).
 groq:
-  model: "llama-3.3-70b-versatile"
-  fallback_model: "llama-3.1-8b-instant"
+  model: "openai/gpt-oss-120b"
+  fallback_model: "openai/gpt-oss-20b"
   max_requests_per_day: 60      # Safety cap well below 100 RPD free-tier limit
   max_requests_per_run: 10      # Max Groq calls per scout run
   max_candidates_per_run: 4     # Max top-ranked issues triaged by AI per run

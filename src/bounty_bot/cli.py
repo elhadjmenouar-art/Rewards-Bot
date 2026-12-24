@@ -193,6 +193,11 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                     break
 
                 if triage is None or not triage.worth_pursuing or triage.risk_level == "high":
+                    reason = (
+                        f"groq-error:{groq_client.last_error}"
+                        if triage is None and groq_client.last_error
+                        else "ai-declined-or-high-risk"
+                    )
                     store.upsert_issue(
                         issue_key=candidate.issue_key,
                         status=IssueStatus.REJECTED,
@@ -200,7 +205,7 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                         source=candidate.source,
                         reward_usd=candidate.reward_usd,
                         feasibility_score=candidate.feasibility_score,
-                        reason="ai-declined-or-high-risk",
+                        reason=reason,
                     )
                     continue
 

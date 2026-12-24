@@ -7,7 +7,7 @@ import logging
 import time
 from typing import Literal
 
-from groq import Groq, RateLimitError
+from groq import APIConnectionError, APIError, APIStatusError, Groq, RateLimitError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
@@ -73,6 +73,7 @@ class GroqTriageClient:
         self.client = Groq(api_key=api_key, timeout=45.0, max_retries=0)
         self._run_requests = 0
         self._last_call_monotonic = 0.0
+        self.last_error: str | None = None
 
     def _enforce_budget_and_pace(self) -> None:
         if self._run_requests >= self.config.max_requests_per_run:
@@ -141,6 +142,7 @@ class GroqTriageClient:
         """Ask Groq for a single-pass structured triage + optional small patch draft."""
         prompt = self._build_user_prompt(candidate, repo_context)
         models = (self.config.model, self.config.fallback_model)
+        self.last_error = None
 
         for model in models:
             try:
@@ -150,9 +152,28 @@ class GroqTriageClient:
             except GroqQuotaExhaustedError:
                 raise
             except RateLimitError:
+                self.last_error = f"{model}:rate_limit"
                 logger.warning("Groq rate limit hit on model %s", model)
                 continue
+            except APIStatusError as exc:
+                self.last_error = f"{model}:http_{exc.status_code}"
+                logger.warning(
+                    "Groq API status error on %s (%s): %s",
+                    model,
+                    exc.status_code,
+                    redact_secrets(str(exc)[:180], self.runtime_secrets),
+                )
+                continue
+            except (APIConnectionError, APIError) as exc:
+                self.last_error = f"{model}:{type(exc).__name__}"
+                logger.warning(
+                    "Groq API error on %s: %s",
+                    model,
+                    redact_secrets(str(exc)[:180], self.runtime_secrets),
+                )
+                continue
             except (json.JSONDecodeError, ValidationError, KeyError, IndexError) as exc:
+                self.last_error = f"{model}:invalid_json"
                 logger.warning("Invalid Groq structured output on %s: %s", model, exc)
                 continue
         return None
