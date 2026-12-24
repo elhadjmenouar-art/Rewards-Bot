@@ -22,12 +22,13 @@ class VerificationResult:
     notes: tuple[str, ...] = ()
 
 
-def _clean_env() -> dict[str, str]:
+def _clean_env(sandbox_dir: Path) -> dict[str, str]:
     """Return a minimal environment containing ZERO API keys, tokens, or wallets."""
+    sandbox_str = str(sandbox_dir)
     return {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-        "HOME": "/tmp",  # noqa: S108
-        "TMPDIR": "/tmp",  # noqa: S108
+        "HOME": sandbox_str,
+        "TMPDIR": sandbox_str,
         "LANG": "C.UTF-8",
         "PYTHONNOUSERSITE": "1",
     }
@@ -38,7 +39,7 @@ def _run_tool(cmd: list[str], cwd: Path, timeout_seconds: int) -> tuple[bool, st
         completed = subprocess.run(  # noqa: S603
             cmd,
             cwd=cwd,
-            env=_clean_env(),
+            env=_clean_env(cwd.parent),
             capture_output=True,
             text=True,
             timeout=timeout_seconds,
