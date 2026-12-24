@@ -1,0 +1,34 @@
+title = "Rewards-Bot Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "telegram-bot-token"
+description = "Telegram Bot API token"
+regex = '''\b\d{8,12}:[A-Za-z0-9_-]{35}\b'''
+tags = ["secret", "telegram"]
+
+[[rules]]
+id = "groq-api-key"
+description = "Groq Cloud API key"
+regex = '''\bgsk_[A-Za-z0-9]{20,}\b'''
+tags = ["secret", "groq"]
+
+[[rules]]
+id = "trc20-wallet-address"
+description = "Potential TRON (TRC20) wallet address"
+regex = '''\bT[1-9A-HJ-NP-Za-km-z]{33}\b'''
+tags = ["payout", "wallet", "trc20"]
+
+[[rules]]
+id = "evm-wallet-address"
+description = "Potential EVM (BEP20/POLYGON) wallet address"
+regex = '''\b0x[a-fA-F0-9]{40}\b'''
+tags = ["payout", "wallet", "evm"]
+
+[allowlist]
+description = "Allow synthetic fixtures in unit tests only"
+paths = [
+    '''^tests/''',
+]

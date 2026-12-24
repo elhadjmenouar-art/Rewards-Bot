@@ -1,0 +1,51 @@
+name: CI & Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies (with dev tools)
+        run: uv sync --extra dev
+
+      - name: Ruff lint & format check
+        run: |
+          uv run ruff check src tests
+          uv run ruff format --check src tests
+
+      - name: Bandit static security scan
+        run: uv run bandit -r src -ll -q
+
+      - name: Run unit tests
+        run: uv run pytest -v
+
+      - name: Gitleaks CLI secret scan (MIT, free)
+        env:
+          GITLEAKS_VERSION: "8.24.2"
+        run: |
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks dir . --config .gitleaks.toml --no-banner --redact --exit-code 1
+
+      - name: Zizmor workflow security audit
+        run: |
+          uvx zizmor .github/workflows

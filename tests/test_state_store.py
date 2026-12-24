@@ -1,0 +1,136 @@
+"""Tests for StateStore deduplication, NO Auto-Submit transitions, and Groq quota."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from bounty_bot.models import IssueStatus, PayoutNetwork
+from bounty_bot.state_store import StateStore, StateTransitionError
+
+
+def test_atomic_save_and_reload(tmp_path: Path) -> None:
+    state_file = tmp_path / "state" / "state.json"
+    store = StateStore(state_file)
+    store.load()
+    store.advance_telegram_offset(42)
+    store.record_groq_request(2)
+    store.save()
+
+    reloaded = StateStore(state_file)
+    state = reloaded.load()
+    assert state.telegram_offset == 43
+    assert state.groq_usage.requests == 2
+
+
+def test_deduplication_and_reeval_on_update(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    store.load()
+
+    assert store.should_process_issue("org/repo#1", "2026-12-01T00:00:00Z") is True
+
+    store.upsert_issue(
+        issue_key="org/repo#1",
+        status=IssueStatus.REJECTED,
+        updated_at="2026-12-01T00:00:00Z",
+        reason="low score",
+    )
+    assert store.should_process_issue("org/repo#1", "2026-12-01T00:00:00Z") is False
+    assert store.should_process_issue("org/repo#1", "2026-12-02T00:00:00Z") is True
+
+
+def test_upsert_blocks_auto_approve_and_auto_submit(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    store.load()
+
+    with pytest.raises(StateTransitionError, match="approval workflow"):
+        store.upsert_issue(
+            issue_key="org/repo#2",
+            status=IssueStatus.APPROVED,
+            updated_at="2026-12-01T00:00:00Z",
+        )
+
+    with pytest.raises(StateTransitionError, match="approval workflow"):
+        store.upsert_issue(
+            issue_key="org/repo#2",
+            status=IssueStatus.SUBMITTED,
+            updated_at="2026-12-01T00:00:00Z",
+        )
+
+
+def test_human_approval_checks_sender_nonce_and_single_use(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    store.load()
+
+    approval = store.register_pending_approval(
+        issue_key="org/repo#3",
+        issue_url="https://github.com/org/repo/issues/3",
+        draft_path="drafts/org_repo_3.patch",
+        updated_at="2026-12-01T00:00:00Z",
+        payout_network=PayoutNetwork.POLYGON,
+        should_attach_wallet=True,
+    )
+
+    with pytest.raises(StateTransitionError, match="Unauthorized"):
+        store.record_human_decision(
+            short_id=approval.short_id,
+            nonce=approval.nonce,
+            approved=True,
+            from_chat_id="999999",
+            expected_chat_id="123456",
+        )
+
+    with pytest.raises(StateTransitionError, match="nonce"):
+        store.record_human_decision(
+            short_id=approval.short_id,
+            nonce="wrongnonce00",
+            approved=True,
+            from_chat_id="123456",
+            expected_chat_id="123456",
+        )
+
+    decided = store.record_human_decision(
+        short_id=approval.short_id,
+        nonce=approval.nonce,
+        approved=True,
+        from_chat_id="123456",
+        expected_chat_id="123456",
+    )
+    assert decided.status == IssueStatus.APPROVED
+    assert store.state.seen_issues["org/repo#3"].status == IssueStatus.APPROVED
+
+    # Replay attempt must fail.
+    with pytest.raises(StateTransitionError, match="already finalized"):
+        store.record_human_decision(
+            short_id=approval.short_id,
+            nonce=approval.nonce,
+            approved=True,
+            from_chat_id="123456",
+            expected_chat_id="123456",
+        )
+
+    store.mark_submitted(approval.short_id, "https://github.com/org/repo/pull/99")
+    assert store.state.seen_issues["org/repo#3"].status == IssueStatus.SUBMITTED
+    assert store.should_process_issue("org/repo#3", "2026-12-10T00:00:00Z") is False
+
+
+def test_groq_daily_quota_guard(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    store.load()
+
+    assert store.can_use_groq(max_requests_per_day=2) is True
+    assert store.remaining_groq_requests(2) == 2
+
+    store.record_groq_request(2)
+    assert store.can_use_groq(max_requests_per_day=2) is False
+    assert store.remaining_groq_requests(2) == 0
+
+
+def test_telegram_offset_is_monotonic(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    store.load()
+    store.advance_telegram_offset(10)
+    assert store.state.telegram_offset == 11
+    store.advance_telegram_offset(5)
+    assert store.state.telegram_offset == 11

@@ -1,0 +1,156 @@
+"""Tests for Telegram approval buttons, callback bounds, and unauthorized rejection."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from bounty_bot.models import BountyCandidate, DraftPR, IssueStatus, PayoutDetection, PayoutNetwork
+from bounty_bot.state_store import StateStore
+from bounty_bot.telegram.approvals import (
+    build_approval_keyboard,
+    build_callback_data,
+    format_approval_card,
+    parse_callback_data,
+    process_telegram_updates,
+)
+
+
+class _FakeTelegramClient:
+    def __init__(self, updates: list[dict[str, Any]]) -> None:
+        self._updates = updates
+        self.answers: list[str] = []
+        self.edits: list[str] = []
+
+    def get_updates(self, *, offset: int = 0, limit: int = 50) -> list[dict[str, Any]]:
+        _ = (offset, limit)
+        return self._updates
+
+    def answer_callback_query(
+        self,
+        *,
+        callback_query_id: str,
+        text: str = "",
+        show_alert: bool = False,
+    ) -> None:
+        _ = (callback_query_id, show_alert)
+        self.answers.append(text)
+
+    def edit_message_text(
+        self,
+        *,
+        chat_id: str,
+        message_id: int,
+        text: str,
+        disable_web_page_preview: bool = True,
+    ) -> None:
+        _ = (chat_id, message_id, disable_web_page_preview)
+        self.edits.append(text)
+
+
+def test_callback_data_roundtrip_and_64_byte_limit() -> None:
+    data = build_callback_data("a1b2c3d4", "0123456789ab", approved=True)
+    assert len(data.encode("utf-8")) <= 64
+    parsed = parse_callback_data(data)
+    assert parsed is not None
+    assert parsed.approved is True
+    assert parsed.short_id == "a1b2c3d4"
+    assert parse_callback_data("invalid:payload") is None
+
+
+def test_keyboard_contains_exact_arabic_approval_buttons(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    store.load()
+    approval = store.register_pending_approval(
+        issue_key="org/repo#1",
+        issue_url="https://github.com/org/repo/issues/1",
+        draft_path="drafts/org_repo_1.patch",
+        updated_at="2026-12-20T00:00:00Z",
+        payout_network=PayoutNetwork.TRC20,
+        should_attach_wallet=True,
+    )
+    markup = build_approval_keyboard(approval)
+    row = markup["inline_keyboard"][0]
+    assert row[0]["text"] == "موافق - ارفع PR"
+    assert row[1]["text"] == "تجاهل"
+
+
+def test_process_updates_blocks_unauthorized_sender(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    store.load()
+    approval = store.register_pending_approval(
+        issue_key="org/repo#2",
+        issue_url="https://github.com/org/repo/issues/2",
+        draft_path="drafts/org_repo_2.patch",
+        updated_at="2026-12-20T00:00:00Z",
+        payout_network=PayoutNetwork.BEP20,
+        should_attach_wallet=True,
+    )
+    cb_data = build_callback_data(approval.short_id, approval.nonce, approved=True)
+    fake_client = _FakeTelegramClient(
+        [
+            {
+                "update_id": 100,
+                "callback_query": {
+                    "id": "cb1",
+                    "from": {"id": 999999},
+                    "message": {"message_id": 10, "chat": {"id": 123456}},
+                    "data": cb_data,
+                },
+            }
+        ]
+    )
+
+    decided = process_telegram_updates(
+        client=fake_client,  # type: ignore[arg-type]
+        state_store=store,
+        expected_chat_id="123456",
+    )
+    assert decided == []
+    assert store.state.pending_approvals[approval.short_id].status == IssueStatus.PENDING_APPROVAL
+    assert store.state.telegram_offset == 101
+
+
+def test_format_card_masks_wallet_and_warns_when_disabled() -> None:
+    now = datetime.now(UTC)
+    full_wallet = "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb"
+    candidate = BountyCandidate(
+        repo_full_name="org/repo",
+        issue_number=7,
+        issue_url="https://github.com/org/repo/issues/7",
+        title="Fix docs",
+        reward_usd=50.0,
+        source="opire",
+        created_at=now,
+        updated_at=now,
+        feasibility_score=82.0,
+        payout=PayoutDetection(
+            network=PayoutNetwork.TRC20,
+            confidence="exact",
+            matched_signals=("TRC20",),
+            should_attach_wallet=True,
+        ),
+    )
+    draft = DraftPR(
+        issue_key="org/repo#7",
+        branch_name="fix/issue-7",
+        pr_title="docs: fix typo",
+        pr_body="Fixed typo",
+        changed_files=["README.md"],
+        patch_path="drafts/org_repo_7.patch",
+        lint_passed=True,
+        tests_passed=None,
+        secret_scan_passed=True,
+        summary="Fix typo in README",
+    )
+
+    card = format_approval_card(
+        candidate=candidate,
+        draft=draft,
+        wallet_preview=full_wallet,
+        external_pr_enabled=False,
+    )
+    assert full_wallet not in card
+    assert "T9yD...uWwb" in card
+    assert "معطّل" in card

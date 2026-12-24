@@ -1,0 +1,231 @@
+"""Telegram inline approval buttons, strict callback verification, and card formatting."""
+
+from __future__ import annotations
+
+import contextlib
+import hmac
+import logging
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from bounty_bot.models import BountyCandidate, DraftPR, PendingApproval
+from bounty_bot.payout.network_matcher import mask_wallet
+from bounty_bot.state_store import StateStore, StateTransitionError
+from bounty_bot.telegram.client import TelegramAPIError, TelegramClient
+
+logger = logging.getLogger(__name__)
+
+APPROVE_PREFIX = "apr"
+IGNORE_PREFIX = "ign"
+MAX_CALLBACK_BYTES = 64
+
+_CALLBACK_RE = re.compile(r"^(apr|ign):([0-9a-f]{6,24}):([0-9a-f]{8,32})$")
+
+
+@dataclass(frozen=True)
+class ParsedCallback:
+    """Validated inline keyboard callback payload."""
+
+    approved: bool
+    short_id: str
+    nonce: str
+
+
+def build_callback_data(short_id: str, nonce: str, *, approved: bool) -> str:
+    """Build compact callback_data guaranteed to fit within Telegram's 64-byte limit."""
+    prefix = APPROVE_PREFIX if approved else IGNORE_PREFIX
+    payload = f"{prefix}:{short_id}:{nonce}"
+    if len(payload.encode("utf-8")) > MAX_CALLBACK_BYTES:
+        msg = f"callback_data exceeds {MAX_CALLBACK_BYTES} bytes"
+        raise ValueError(msg)
+    return payload
+
+
+def parse_callback_data(raw: str) -> ParsedCallback | None:
+    """Strictly parse and validate inline button callback payloads."""
+    if not raw or len(raw.encode("utf-8")) > MAX_CALLBACK_BYTES:
+        return None
+    match = _CALLBACK_RE.match(raw.strip())
+    if not match:
+        return None
+    prefix, short_id, nonce = match.groups()
+    return ParsedCallback(approved=(prefix == APPROVE_PREFIX), short_id=short_id, nonce=nonce)
+
+
+def build_approval_keyboard(approval: PendingApproval) -> dict[str, Any]:
+    """Build exact required buttons: [موافق - ارفع PR] | [تجاهل] + issue link."""
+    return {
+        "inline_keyboard": [
+            [
+                {
+                    "text": "موافق - ارفع PR",
+                    "callback_data": build_callback_data(
+                        approval.short_id, approval.nonce, approved=True
+                    ),
+                },
+                {
+                    "text": "تجاهل",
+                    "callback_data": build_callback_data(
+                        approval.short_id, approval.nonce, approved=False
+                    ),
+                },
+            ],
+            [
+                {
+                    "text": "فتح الـ Issue",
+                    "url": approval.issue_url,
+                }
+            ],
+        ]
+    }
+
+
+def _check_mark(value: bool | None) -> str:
+    if value is True:
+        return "نجح"
+    if value is False:
+        return "فشل"
+    return "غير متاح"
+
+
+def format_approval_card(
+    *,
+    candidate: BountyCandidate,
+    draft: DraftPR,
+    wallet_preview: str | None,
+    external_pr_enabled: bool,
+) -> str:
+    """Render a concise Arabic summary card without leaking any secret or full wallet."""
+    payout = candidate.payout
+    if payout and payout.should_attach_wallet:
+        masked = mask_wallet(wallet_preview)
+        payout_line = f"الشبكة: {payout.network.value} (مطابقة دقيقة · {masked})"
+    elif payout and payout.warning:
+        payout_line = f"الشبكة: تحذير — {payout.warning}"
+    else:
+        payout_line = "الشبكة: غير محددة (لن يُرفق أي عنوان محفظة)"
+
+    reward_str = f"${candidate.reward_usd:.0f}" if candidate.reward_usd is not None else "غير محدد"
+    files_str = ", ".join(draft.changed_files) if draft.changed_files else "بدون تعديل ملفات بعد"
+
+    mode_note = (
+        "الرفع الخارجي مفعّل بعد موافقتك فقط."
+        if external_pr_enabled
+        else (
+            "تنبيه: الرفع الخارجي معطّل حالياً حتى إضافة BOUNTY_GITHUB_PAT "
+            "وتفعيل ENABLE_EXTERNAL_PR=true."
+        )
+    )
+
+    lines = [
+        f"فرصة مكافأة جديدة [{candidate.feasibility_score:.0f}/100]",
+        f"المستودع: {candidate.repo_full_name}#{candidate.issue_number}",
+        f"العنوان: {candidate.title}",
+        f"المكافأة: {reward_str} | المنافسة (PRs): {candidate.competing_prs_count}",
+        payout_line,
+        "",
+        f"الملخص: {draft.summary}",
+        f"الملفات: {files_str}",
+        (
+            f"الفحص: Lint={_check_mark(draft.lint_passed)} | "
+            f"Tests={_check_mark(draft.tests_passed)} | "
+            f"Secrets={_check_mark(draft.secret_scan_passed)}"
+        ),
+    ]
+    if draft.risk_notes:
+        lines.append(f"ملاحظات المخاطر: {draft.risk_notes}")
+    lines.extend(["", mode_note])
+    return "\n".join(lines)
+
+
+def process_telegram_updates(
+    *,
+    client: TelegramClient,
+    state_store: StateStore,
+    expected_chat_id: str,
+) -> list[PendingApproval]:
+    """Poll button clicks, verify sender+nonce strictly, and return newly decided items."""
+    updates = client.get_updates(offset=state_store.state.telegram_offset)
+    decided: list[PendingApproval] = []
+
+    for update in updates:
+        update_id = update.get("update_id")
+        if isinstance(update_id, int):
+            state_store.advance_telegram_offset(update_id)
+
+        callback = update.get("callback_query")
+        if not isinstance(callback, dict):
+            continue
+
+        callback_id = str(callback.get("id", ""))
+        from_user = callback.get("from") or {}
+        message = callback.get("message") or {}
+        chat = message.get("chat") or {}
+
+        sender_id = str(from_user.get("id", "")).strip()
+        chat_id = str(chat.get("id", "")).strip()
+        raw_data = str(callback.get("data", ""))
+
+        # Enforce both chat_id and sender_id match expected authorized chat.
+        authorized = bool(
+            expected_chat_id
+            and hmac.compare_digest(chat_id, expected_chat_id.strip())
+            and hmac.compare_digest(sender_id, expected_chat_id.strip())
+        )
+        if not authorized:
+            logger.warning("Rejected unauthorized Telegram callback from chat=%s", chat_id)
+            if callback_id:
+                with contextlib.suppress(TelegramAPIError):
+                    client.answer_callback_query(
+                        callback_query_id=callback_id,
+                        text="غير مصرح لك باتخاذ هذا القرار.",
+                        show_alert=True,
+                    )
+            continue
+
+        parsed = parse_callback_data(raw_data)
+        if parsed is None:
+            if callback_id:
+                with contextlib.suppress(TelegramAPIError):
+                    client.answer_callback_query(
+                        callback_query_id=callback_id,
+                        text="بيانات الزر غير صالحة.",
+                    )
+            continue
+
+        try:
+            approval = state_store.record_human_decision(
+                short_id=parsed.short_id,
+                nonce=parsed.nonce,
+                approved=parsed.approved,
+                from_chat_id=chat_id,
+                expected_chat_id=expected_chat_id,
+            )
+        except StateTransitionError as exc:
+            logger.warning("Decision rejected for %s: %s", parsed.short_id, exc)
+            if callback_id:
+                with contextlib.suppress(TelegramAPIError):
+                    client.answer_callback_query(
+                        callback_query_id=callback_id,
+                        text="تمت معالجة هذا الطلب مسبقاً أو الرمز غير صالح.",
+                    )
+            continue
+
+        decided.append(approval)
+        ack_text = "تم تسجيل الموافقة." if parsed.approved else "تم تجاهل الفرصة."
+        status_label = "موافق - قيد التنفيذ/الانتظار" if parsed.approved else "تم التجاهل"
+        if callback_id:
+            with contextlib.suppress(TelegramAPIError):
+                client.answer_callback_query(callback_query_id=callback_id, text=ack_text)
+
+        message_id = message.get("message_id")
+        if isinstance(message_id, int):
+            with contextlib.suppress(TelegramAPIError):
+                client.edit_message_text(
+                    chat_id=expected_chat_id,
+                    message_id=message_id,
+                    text=f"[{status_label}]\n{approval.issue_key}\n{approval.issue_url}",
+                )
+
+    return decided

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "telegram_offset": 0,
+  "seen_issues": {},
+  "pending_approvals": {},
+  "groq_usage": {
+    "date": "",
+    "requests": 0
+  },
+  "last_scout_run": null,
+  "last_poll_run": null
+}

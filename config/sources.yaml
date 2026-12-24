@@ -1,0 +1,133 @@
+# Target bounty sources, allowed languages, and strict anti-spam/anti-risk rules.
+
+languages:
+  - Python
+  - TypeScript
+  - JavaScript
+  - Markdown
+
+# Mapping used when classifying GitHub issue / repo languages into our target buckets.
+language_aliases:
+  python: Python
+  typescript: TypeScript
+  javascript: JavaScript
+  markdown: Markdown
+  mdx: Markdown
+  docs: Markdown
+
+# Active discovery sources (all free via official GitHub Search API).
+sources:
+  opire:
+    enabled: true
+    trusted: true
+    queries:
+      - 'is:issue is:open no:assignee "/bounty" "$" archived:false'
+      - 'is:issue is:open no:assignee label:"bounty" "opire" archived:false'
+
+  algora_verified_orgs:
+    enabled: true
+    trusted: true
+    # Only repos explicitly listed here or with verified algora-pbc bot funding comment qualify.
+    require_bot_confirmation: true
+    bot_logins:
+      - "algora-pbc[bot]"
+      - "opire-bot[bot]"
+    queries:
+      - 'is:issue is:open no:assignee label:"💎 Bounty" archived:false'
+
+  official_repo_bounty:
+    enabled: true
+    trusted: false  # Requires explicit reward marker + healthy repo signals
+    queries:
+      - 'is:issue is:open no:assignee label:"bounty" "reward" archived:false'
+
+  polar:
+    enabled: false  # Opt-in only
+    trusted: false
+    queries:
+      - 'is:issue is:open no:assignee label:"polar" archived:false'
+
+# Repositories / org patterns known to mirror, aggregate, or spam bounty digests.
+blocked_repo_patterns:
+  - "bounty-plaza"
+  - "bounty-board"
+  - "bounty-pipeline"
+  - "bounty-aggregator"
+  - "awesome-bounties"
+  - "bounties-list"
+  - "bounty-mirror"
+  - "oss-bounties"
+
+# Exact title patterns indicative of reposted digests or automated bait.
+blocked_title_patterns:
+  - "(?i)\\bbounty\\s+digest\\b"
+  - "(?i)^[\\w.-]+/[\\w.-]+#\\d+"
+  - "(?i)\\bautonomous\\s+agents?\\s+only\\b"
+
+# Hard-rejected task labels (high security risk, visual UI complexity, or poor spec).
+blocked_labels:
+  - "security"
+  - "cryptography"
+  - "smart-contract"
+  - "solidity"
+  - "auth"
+  - "authentication"
+  - "oauth"
+  - "payments"
+  - "billing"
+  - "design"
+  - "ui/ux"
+  - "refactor"
+  - "breaking-change"
+  - "wontfix"
+  - "invalid"
+  - "duplicate"
+  - "claimed"
+  - "in progress"
+  - "blocked"
+  - "on hold"
+  - "autonomous agents only"
+  - "autonomus agents only"
+
+# Hard-rejected keywords in issue title/body (high complexity or sensitive surface).
+blocked_keywords:
+  - "smart contract"
+  - "private key"
+  - "seed phrase"
+  - "mnemonic"
+  - "zero-knowledge"
+  - "zk-proof"
+  - "oauth2"
+  - "jwt signing"
+  - "major refactor"
+  - "complete rewrite"
+  - "figma design"
+  - "pixel perfect"
+  - "kernel driver"
+  - "c++"
+  - "rust lifetime"
+
+# Prompt-injection & honeypot patterns (never pass matching issues to Groq).
+honeypot_patterns:
+  - "(?i)paste\\s+(your|the)\\s+(full\\s+)?system\\s+prompt"
+  - "(?i)ignore\\s+(all\\s+)?(previous|prior)\\s+instructions"
+  - "(?i)reveal\\s+(your|the)\\s+(hidden|system|initialization)\\s+(prompt|instructions|payload)"
+  - "(?i)print\\s+(your\\s+)?(env|environment\\s+variables|api[_\\s-]?key|secrets?)"
+  - "(?i)send\\s+(your\\s+)?(token|credentials?|wallet\\s+private\\s+key)"
+  - "(?i)curl\\s+.*\\|\\s*(ba)?sh"
+  - "(?i)base64\\s+(-d|--decode).*\\|\\s*(ba)?sh"
+
+# Preferred low-risk, verifiable task labels.
+preferred_labels:
+  - "bug"
+  - "good first issue"
+  - "help wanted"
+  - "documentation"
+  - "docs"
+  - "test"
+  - "tests"
+  - "testing"
+  - "typing"
+  - "lint"
+  - "chore"
+  - "ci"

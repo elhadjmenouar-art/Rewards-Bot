@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+*.pem
+*.key
+secrets.*
+
+# Draft temporary artifacts
+drafts/*.tmp
+drafts/.work/
+*.log
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/

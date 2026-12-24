@@ -1,0 +1,70 @@
+name: Telegram Approval Poller
+
+on:
+  schedule:
+    # Runs every 60 minutes (~720 runs/month -> ~720 billed min/month, keeping ~50% buffer)
+    - cron: "5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: rewards-bot-state
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  poll-approvals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      PAYOUT_WALLET_TRC20: ${{ secrets.PAYOUT_WALLET_TRC20 }}
+      PAYOUT_WALLET_BEP20: ${{ secrets.PAYOUT_WALLET_BEP20 }}
+      PAYOUT_WALLET_POLYGON: ${{ secrets.PAYOUT_WALLET_POLYGON }}
+      # Optional: keep external PR submission disabled until BOUNTY_GITHUB_PAT is added
+      # AND you intentionally change ENABLE_EXTERNAL_PR to "true".
+      BOUNTY_GITHUB_PAT: ${{ secrets.BOUNTY_GITHUB_PAT }}
+      ENABLE_EXTERNAL_PR: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --no-dev
+
+      - name: Install Gitleaks CLI (MIT, free)
+        env:
+          GITLEAKS_VERSION: "8.24.2"
+        run: |
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+
+      - name: Poll Telegram approval buttons
+        run: uv run bounty-bot poll-approvals
+
+      - name: Scan state and drafts with Gitleaks before commit
+        run: |
+          gitleaks dir state --config .gitleaks.toml --no-banner --redact --exit-code 1
+          gitleaks dir drafts --config .gitleaks.toml --no-banner --redact --exit-code 1
+
+      - name: Commit updated approval state
+        run: |
+          if [ -n "$(git status --porcelain state/state.json drafts/)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state/state.json drafts/
+            git commit -m "chore(state): apply Telegram approval decisions [skip ci]"
+            git push origin main
+          fi

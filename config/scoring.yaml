@@ -1,0 +1,38 @@
+# Deterministic filtering thresholds, scoring weights, and free-tier quota guards.
+
+thresholds:
+  min_repo_stars: 20
+  max_issue_age_days: 60
+  max_repo_inactive_days: 45
+  max_competing_prs: 3
+  max_comments: 20
+  min_reward_usd: 15
+  min_feasibility_score: 65
+  max_draft_files: 3
+  verification_timeout_seconds: 180
+
+# Scoring weights sum to 100.
+weights:
+  reward_value: 25          # Higher explicit reward up to optimal range
+  low_competition: 20       # Fewer open PRs/comments referencing the issue
+  freshness: 15             # Recently created/active issue and repo
+  spec_clarity: 20          # Clear reproduction steps, acceptance criteria, or small scope
+  verifiability: 10         # Presence of tests/CI or docs/markdown scope
+  payout_clarity: 10        # Trusted funding bot or explicit supported payout rail
+
+# Strict Groq free-tier budget protection (updated for tightened Dec 2026 caps).
+groq:
+  model: "llama-3.3-70b-versatile"
+  fallback_model: "llama-3.1-8b-instant"
+  max_requests_per_day: 60      # Safety cap well below 100 RPD free-tier limit
+  max_requests_per_run: 10      # Max Groq calls per scout run
+  max_candidates_per_run: 4     # Max top-ranked issues triaged by AI per run
+  min_seconds_between_calls: 7  # Keeps pace safely under 10 RPM
+  max_context_chars: 18000      # Controls token budget per request
+  temperature: 0.1
+
+# GitHub Actions execution cadence (tuned for PRIVATE repo 2,000 free min/month).
+schedule:
+  scout_interval_hours: 6
+  approval_poll_interval_minutes: 60
+  draft_retention_days: 14

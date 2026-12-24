@@ -1,0 +1,363 @@
+"""Unified CLI entry point: scout, poll-approvals, cleanup, and status."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from bounty_bot.ai.context_packer import pack_issue_context
+from bounty_bot.ai.groq_client import GroqQuotaExhaustedError, GroqTriageClient
+from bounty_bot.config import Settings, load_scoring_config, load_sources_config
+from bounty_bot.discovery.filters import FilterEngine
+from bounty_bot.discovery.github_scout import GitHubScout
+from bounty_bot.models import IssueStatus, PayoutNetwork
+from bounty_bot.prep.patch_builder import PatchBuildError, build_draft_patch
+from bounty_bot.prep.verifier import verify_draft_repo
+from bounty_bot.scoring.scorer import FeasibilityScorer
+from bounty_bot.security.secret_guard import SecretLeakError, redact_secrets
+from bounty_bot.state_store import StateStore
+from bounty_bot.submit.pr_submitter import submit_approved_pr
+from bounty_bot.telegram.approvals import (
+    build_approval_keyboard,
+    format_approval_card,
+    process_telegram_updates,
+)
+from bounty_bot.telegram.client import TelegramAPIError, TelegramClient
+
+logger = logging.getLogger("bounty_bot")
+
+
+def _shallow_clone(repo_full_name: str, dest: Path) -> bool:
+    """Shallow-clone a public repository read-only with zero credentials."""
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": str(dest.parent),
+        "GIT_TERMINAL_PROMPT": "0",
+    }
+    git_bin = shutil.which("git")
+    if git_bin is None:
+        logger.warning("git binary not found on PATH")
+        return False
+    try:
+        subprocess.run(  # noqa: S603
+            [
+                git_bin,
+                "clone",
+                "--depth",
+                "1",
+                f"https://github.com/{repo_full_name}.git",
+                str(dest),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=True,
+        )
+        return True
+    except (subprocess.SubprocessError, OSError) as exc:
+        logger.warning("Shallow clone failed for %s: %s", repo_full_name, type(exc).__name__)
+        return False
+
+
+def cmd_scout(settings: Settings) -> int:
+    """Discover, filter, score, draft, verify, and send Telegram approval cards (NO Auto-Submit)."""
+    sources = load_sources_config(settings.sources_path)
+    scoring = load_scoring_config(settings.scoring_path)
+    store = StateStore(settings.state_path)
+    store.load()
+
+    runtime_secrets = settings.runtime_secret_values()
+    gh_token = settings.github_token.get_secret_value() if settings.github_token else None
+    scout = GitHubScout(sources, github_token=gh_token)
+    filters = FilterEngine(sources, scoring.thresholds)
+    scorer = FeasibilityScorer(scoring, sources)
+
+    raw_candidates = scout.discover(should_include=store.should_process_issue)
+    accepted = []
+    for candidate in raw_candidates:
+        decision = filters.evaluate(candidate)
+        if not decision.accepted:
+            store.upsert_issue(
+                issue_key=candidate.issue_key,
+                status=IssueStatus.REJECTED,
+                updated_at=candidate.updated_at.isoformat(),
+                source=candidate.source,
+                reward_usd=candidate.reward_usd,
+                payout_network=(
+                    candidate.payout.network if candidate.payout else PayoutNetwork.UNKNOWN
+                ),
+                reason=decision.reason,
+            )
+            continue
+        accepted.append(candidate)
+
+    shortlist = scorer.rank(accepted)
+    logger.info(
+        "Scouted %d raw -> %d passed filters -> %d shortlisted",
+        len(raw_candidates),
+        len(accepted),
+        len(shortlist),
+    )
+
+    groq_client: GroqTriageClient | None = None
+    if settings.has_groq and settings.groq_api_key is not None:
+        groq_client = GroqTriageClient(
+            settings.groq_api_key.get_secret_value(),
+            scoring.groq,
+            store,
+            runtime_secrets=runtime_secrets,
+        )
+
+    tg_client: TelegramClient | None = None
+    if settings.has_telegram and settings.telegram_bot_token is not None:
+        tg_client = TelegramClient(settings.telegram_bot_token.get_secret_value())
+
+    gitleaks_cfg = Path(".gitleaks.toml")
+
+    try:
+        for candidate in shortlist:
+            if groq_client is None:
+                logger.info(
+                    "Skipping AI draft for %s (GROQ_API_KEY not configured)", candidate.issue_key
+                )
+                continue
+
+            with tempfile.TemporaryDirectory(prefix="bounty_prep_") as tmp_dir:
+                repo_dir = Path(tmp_dir) / "repo"
+                if not _shallow_clone(candidate.repo_full_name, repo_dir):
+                    store.upsert_issue(
+                        issue_key=candidate.issue_key,
+                        status=IssueStatus.REJECTED,
+                        updated_at=candidate.updated_at.isoformat(),
+                        source=candidate.source,
+                        reason="clone-failed",
+                    )
+                    continue
+
+                context, _ = pack_issue_context(
+                    repo_dir,
+                    issue_title=candidate.title,
+                    issue_body=candidate.body,
+                    max_chars=scoring.groq.max_context_chars,
+                    runtime_secrets=runtime_secrets,
+                )
+                try:
+                    triage = groq_client.triage_and_draft(candidate, context)
+                except GroqQuotaExhaustedError as exc:
+                    logger.warning("Stopping AI triage early: %s", exc)
+                    break
+
+                if triage is None or not triage.worth_pursuing or triage.risk_level == "high":
+                    store.upsert_issue(
+                        issue_key=candidate.issue_key,
+                        status=IssueStatus.REJECTED,
+                        updated_at=candidate.updated_at.isoformat(),
+                        source=candidate.source,
+                        reward_usd=candidate.reward_usd,
+                        feasibility_score=candidate.feasibility_score,
+                        reason="ai-declined-or-high-risk",
+                    )
+                    continue
+
+                try:
+                    draft = build_draft_patch(
+                        candidate=candidate,
+                        triage=triage,
+                        repo_dir=repo_dir,
+                        drafts_dir=settings.drafts_dir,
+                        max_files=scoring.thresholds.max_draft_files,
+                        runtime_secrets=runtime_secrets,
+                    )
+                except (PatchBuildError, SecretLeakError) as exc:
+                    logger.warning(
+                        "Draft rejected for %s: %s",
+                        candidate.issue_key,
+                        redact_secrets(str(exc), runtime_secrets),
+                    )
+                    store.upsert_issue(
+                        issue_key=candidate.issue_key,
+                        status=IssueStatus.REJECTED,
+                        updated_at=candidate.updated_at.isoformat(),
+                        source=candidate.source,
+                        reason="draft-safety-rejected",
+                    )
+                    continue
+
+                verification = verify_draft_repo(
+                    repo_dir=repo_dir,
+                    changed_files=draft.changed_files,
+                    drafts_dir=settings.drafts_dir,
+                    gitleaks_config=gitleaks_cfg if gitleaks_cfg.exists() else None,
+                    timeout_seconds=scoring.thresholds.verification_timeout_seconds,
+                )
+                draft.lint_passed = verification.lint_passed
+                draft.tests_passed = verification.tests_passed
+                draft.secret_scan_passed = verification.gitleaks_passed
+                if not verification.gitleaks_passed:
+                    Path(draft.patch_path).unlink(missing_ok=True)
+                    Path(draft.patch_path).with_suffix(".json").unlink(missing_ok=True)
+                    store.upsert_issue(
+                        issue_key=candidate.issue_key,
+                        status=IssueStatus.REJECTED,
+                        updated_at=candidate.updated_at.isoformat(),
+                        source=candidate.source,
+                        reason="gitleaks-blocked",
+                    )
+                    continue
+
+                payout_net = candidate.payout.network if candidate.payout else PayoutNetwork.UNKNOWN
+                should_attach = bool(candidate.payout and candidate.payout.should_attach_wallet)
+                approval = store.register_pending_approval(
+                    issue_key=candidate.issue_key,
+                    issue_url=candidate.issue_url,
+                    draft_path=draft.patch_path,
+                    updated_at=candidate.updated_at.isoformat(),
+                    payout_network=payout_net,
+                    should_attach_wallet=should_attach,
+                )
+
+                if tg_client is not None and settings.telegram_chat_id:
+                    wallet_preview = (
+                        settings.wallet_for_network(payout_net) if should_attach else None
+                    )
+                    card = format_approval_card(
+                        candidate=candidate,
+                        draft=draft,
+                        wallet_preview=wallet_preview,
+                        external_pr_enabled=settings.can_submit_external_pr,
+                    )
+                    try:
+                        msg_id = tg_client.send_message(
+                            chat_id=settings.telegram_chat_id,
+                            text=card,
+                            reply_markup=build_approval_keyboard(approval),
+                        )
+                        approval.telegram_message_id = msg_id
+                    except TelegramAPIError as exc:
+                        logger.warning("Failed to send Telegram card: %s", exc)
+    finally:
+        if tg_client is not None:
+            tg_client.close()
+        store.state.last_scout_run = datetime.now(UTC).isoformat()
+        store.save()
+
+    return 0
+
+
+def cmd_poll_approvals(settings: Settings) -> int:
+    """Poll Telegram decisions; submit PR ONLY after explicit approval AND opt-in PAT."""
+    store = StateStore(settings.state_path)
+    store.load()
+
+    if (
+        not settings.has_telegram
+        or settings.telegram_bot_token is None
+        or not settings.telegram_chat_id
+    ):
+        logger.info("Telegram credentials not configured; skipping poll.")
+        return 0
+
+    with TelegramClient(settings.telegram_bot_token.get_secret_value()) as tg_client:
+        decided = process_telegram_updates(
+            client=tg_client,
+            state_store=store,
+            expected_chat_id=settings.telegram_chat_id,
+        )
+
+        for approval in decided:
+            if approval.status == IssueStatus.IGNORED:
+                patch_path = Path(approval.draft_path)
+                patch_path.unlink(missing_ok=True)
+                patch_path.with_suffix(".json").unlink(missing_ok=True)
+                continue
+
+            if approval.status == IssueStatus.APPROVED:
+                result = submit_approved_pr(approval=approval, settings=settings)
+                if result.submitted and result.pr_url:
+                    store.mark_submitted(approval.short_id, result.pr_url)
+                    msg = f"تم رفع الـ PR بنجاح بعد موافقتك:\n{approval.issue_key}\n{result.pr_url}"
+                elif result.reason == "external-pr-disabled-awaiting-pat":
+                    msg = (
+                        f"تم حفظ موافقتك على {approval.issue_key}، "
+                        "لكن الرفع الخارجي معطّل حالياً حتى إضافة BOUNTY_GITHUB_PAT "
+                        "وتفعيل ENABLE_EXTERNAL_PR=true."
+                    )
+                else:
+                    store.mark_failed(approval.short_id, result.reason)
+                    msg = f"تعذر رفع الـ PR لـ {approval.issue_key}: {result.reason}"
+                try:
+                    tg_client.send_message(chat_id=settings.telegram_chat_id, text=msg)
+                except TelegramAPIError as exc:
+                    logger.warning("Failed to send decision follow-up: %s", exc)
+
+    store.state.last_poll_run = datetime.now(UTC).isoformat()
+    store.save()
+    return 0
+
+
+def cmd_cleanup(settings: Settings) -> int:
+    """Remove old draft files beyond configured retention window."""
+    scoring = load_scoring_config(settings.scoring_path)
+    cutoff = datetime.now(UTC) - timedelta(days=scoring.schedule.draft_retention_days)
+    removed = 0
+    if settings.drafts_dir.exists():
+        for file_path in settings.drafts_dir.iterdir():
+            if not file_path.is_file() or file_path.name == ".gitkeep":
+                continue
+            mtime = datetime.fromtimestamp(file_path.stat().st_mtime, tz=UTC)
+            if mtime < cutoff:
+                file_path.unlink(missing_ok=True)
+                removed += 1
+    logger.info("Removed %d expired draft files.", removed)
+    return 0
+
+
+def cmd_status(settings: Settings) -> int:
+    """Print safe non-secret operational summary."""
+    scoring = load_scoring_config(settings.scoring_path)
+    store = StateStore(settings.state_path)
+    state = store.load()
+    remaining_groq = store.remaining_groq_requests(scoring.groq.max_requests_per_day)
+    pending = sum(
+        1 for a in state.pending_approvals.values() if a.status == IssueStatus.PENDING_APPROVAL
+    )
+    print(
+        f"seen_issues={len(state.seen_issues)} "
+        f"pending_approvals={pending} "
+        f"groq_remaining_today={remaining_groq} "
+        f"external_pr_enabled={settings.can_submit_external_pr}"
+    )
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Parse CLI arguments and dispatch the requested subcommand."""
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    parser = argparse.ArgumentParser(prog="bounty-bot")
+    parser.add_argument(
+        "command",
+        choices=("scout", "poll-approvals", "cleanup", "status"),
+        help="Workflow command to execute",
+    )
+    args = parser.parse_args(argv)
+    settings = Settings.from_env()
+
+    if args.command == "scout":
+        return cmd_scout(settings)
+    if args.command == "poll-approvals":
+        return cmd_poll_approvals(settings)
+    if args.command == "cleanup":
+        return cmd_cleanup(settings)
+    return cmd_status(settings)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

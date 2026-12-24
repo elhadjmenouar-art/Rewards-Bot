@@ -1,0 +1,74 @@
+name: Bounty Scout
+
+on:
+  schedule:
+    # Runs every 6 hours (~120 runs/month -> ~240 min/month on PRIVATE repo quota)
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: rewards-bot-state
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      PAYOUT_WALLET_TRC20: ${{ secrets.PAYOUT_WALLET_TRC20 }}
+      PAYOUT_WALLET_BEP20: ${{ secrets.PAYOUT_WALLET_BEP20 }}
+      PAYOUT_WALLET_POLYGON: ${{ secrets.PAYOUT_WALLET_POLYGON }}
+      # Read-only discovery uses built-in GITHUB_TOKEN only; NO external PR submission here.
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ENABLE_EXTERNAL_PR: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --no-dev
+
+      - name: Install Gitleaks CLI (MIT, free)
+        env:
+          GITLEAKS_VERSION: "8.24.2"
+        run: |
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+
+      - name: Run bounty scout (NO Auto-Submit)
+        run: uv run bounty-bot scout
+
+      - name: Clean expired drafts
+        run: uv run bounty-bot cleanup
+
+      - name: Scan state and drafts with Gitleaks before commit
+        run: |
+          gitleaks dir state --config .gitleaks.toml --no-banner --redact --exit-code 1
+          gitleaks dir drafts --config .gitleaks.toml --no-banner --redact --exit-code 1
+
+      - name: Commit updated state and drafts
+        run: |
+          if [ -n "$(git status --porcelain state/state.json drafts/)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state/state.json drafts/
+            git commit -m "chore(state): update scout state and pending drafts [skip ci]"
+            git push origin main
+          fi

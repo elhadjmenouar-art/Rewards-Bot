@@ -1,0 +1,173 @@
+"""Deterministic zero-AI bounty filters protecting against spam, traps, and risky scope."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from bounty_bot.config import SourcesConfig, ThresholdsConfig
+from bounty_bot.models import BountyCandidate
+
+# Contextual bounty amount patterns (avoids random "$1" prices in unrelated prose).
+_CONTEXT_REWARD_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"/bounty\s+\$?\s*(\d{1,5}(?:[.,]\d{1,2})?)", re.IGNORECASE),
+    re.compile(r"/reward\s+\$?\s*(\d{1,5}(?:[.,]\d{1,2})?)", re.IGNORECASE),
+    re.compile(
+        r"\b(?:bounty|reward|prize|payout)\s*[:=\-]\s*\$?\s*(\d{1,5}(?:[.,]\d{1,2})?)",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\$\s*(\d{2,5}(?:[.,]\d{1,2})?)\s*(?:usd|usdc|usdt|bounty|reward)?", re.IGNORECASE),
+    re.compile(r"\b(\d{2,5}(?:[.,]\d{1,2})?)\s*(?:usd|usdc|usdt)\b", re.IGNORECASE),
+)
+
+_DOCS_HINT_RE = re.compile(
+    r"\b(readme|docs?|documentation|typo|markdown|guide|tutorial|example|changelog)\b",
+    re.IGNORECASE,
+)
+
+
+def extract_reward_usd(
+    title: str,
+    body: str,
+    labels: list[str] | None = None,
+) -> float | None:
+    """Extract the clearest explicit USD/stablecoin reward figure from issue metadata."""
+    # Search labels first (highest precision), then title, then contextual body lines.
+    search_buckets = (
+        " ".join(labels or ()),
+        title,
+        body,
+    )
+    for bucket in search_buckets:
+        if not bucket:
+            continue
+        for pattern in _CONTEXT_REWARD_PATTERNS:
+            match = pattern.search(bucket)
+            if not match:
+                continue
+            raw_num = match.group(1).replace(",", "")
+            try:
+                value = float(raw_num)
+            except ValueError:
+                continue
+            if 1.0 <= value <= 50000.0:
+                return value
+    return None
+
+
+@dataclass(frozen=True)
+class FilterDecision:
+    """Outcome of running deterministic filters on a single candidate."""
+
+    accepted: bool
+    reason: str
+
+
+class FilterEngine:
+    """Applies hard anti-spam, anti-honeypot, risk, and threshold checks before Groq."""
+
+    def __init__(self, sources: SourcesConfig, thresholds: ThresholdsConfig) -> None:
+        self.sources = sources
+        self.thresholds = thresholds
+        self.allowed_languages = {lang.lower() for lang in sources.languages}
+        self.blocked_repo_patterns = [p.lower() for p in sources.blocked_repo_patterns]
+        self.blocked_labels = {lbl.lower() for lbl in sources.blocked_labels}
+        self.blocked_keywords = [kw.lower() for kw in sources.blocked_keywords]
+        self.blocked_title_res = [re.compile(p) for p in sources.blocked_title_patterns]
+        self.honeypot_res = [re.compile(p) for p in sources.honeypot_patterns]
+
+    def normalize_language(self, raw_language: str | None, title: str, body: str) -> str | None:
+        """Map repo language or docs-hints to one of our canonical target languages."""
+        if raw_language:
+            alias = self.sources.language_aliases.get(raw_language.strip().lower())
+            if alias:
+                return alias
+            return raw_language.strip()
+        if _DOCS_HINT_RE.search(f"{title}\n{body[:400]}"):
+            return "Markdown"
+        return None
+
+    def evaluate(
+        self,
+        candidate: BountyCandidate,
+        *,
+        now: datetime | None = None,
+    ) -> FilterDecision:
+        """Return accepted=True only when candidate clears every mandatory guard."""
+        current = now or datetime.now(UTC)
+
+        if candidate.is_archived:
+            return FilterDecision(False, "repo-archived")
+        if candidate.is_fork:
+            return FilterDecision(False, "repo-is-fork")
+        if candidate.assignees_count > 0:
+            return FilterDecision(False, "already-assigned")
+
+        repo_lower = candidate.repo_full_name.lower()
+        for pattern in self.blocked_repo_patterns:
+            if pattern in repo_lower:
+                return FilterDecision(False, f"blocked-mirror-repo:{pattern}")
+
+        for title_re in self.blocked_title_res:
+            if title_re.search(candidate.title):
+                return FilterDecision(False, "blocked-title-pattern")
+
+        combined_text = f"{candidate.title}\n{candidate.body}"
+        for hp_re in self.honeypot_res:
+            if hp_re.search(combined_text):
+                return FilterDecision(False, "honeypot-or-prompt-injection")
+
+        label_set = {lbl.strip().lower() for lbl in candidate.labels}
+        blocked_hit = label_set & self.blocked_labels
+        if blocked_hit:
+            return FilterDecision(False, f"blocked-label:{sorted(blocked_hit)[0]}")
+
+        lowered_text = combined_text.lower()
+        for keyword in self.blocked_keywords:
+            if keyword in lowered_text:
+                return FilterDecision(False, f"blocked-keyword:{keyword}")
+
+        # Source bot confirmation requirement (prevents fake Algora label spoofing).
+        source_cfg = self.sources.sources.get(candidate.source)
+        if (
+            source_cfg
+            and source_cfg.require_bot_confirmation
+            and not candidate.trusted_bot_confirmed
+        ):
+            return FilterDecision(False, "unverified-bounty-bot")
+
+        if candidate.repo_stars < self.thresholds.min_repo_stars:
+            return FilterDecision(False, f"low-stars:{candidate.repo_stars}")
+
+        issue_age_days = (current - candidate.created_at).days
+        if issue_age_days > self.thresholds.max_issue_age_days:
+            return FilterDecision(False, f"issue-too-old:{issue_age_days}d")
+
+        if candidate.repo_pushed_at is not None:
+            inactive_days = (current - candidate.repo_pushed_at).days
+            if inactive_days > self.thresholds.max_repo_inactive_days:
+                return FilterDecision(False, f"repo-inactive:{inactive_days}d")
+
+        if candidate.comments_count > self.thresholds.max_comments:
+            return FilterDecision(False, f"high-comments:{candidate.comments_count}")
+
+        if candidate.competing_prs_count > self.thresholds.max_competing_prs:
+            return FilterDecision(False, f"high-competition-prs:{candidate.competing_prs_count}")
+
+        normalized_lang = self.normalize_language(
+            candidate.language, candidate.title, candidate.body
+        )
+        is_docs_issue = bool(_DOCS_HINT_RE.search(f"{candidate.title}\n{candidate.labels}"))
+        if normalized_lang is None:
+            if not is_docs_issue:
+                return FilterDecision(False, "unknown-language")
+        elif normalized_lang.lower() not in self.allowed_languages and not is_docs_issue:
+            return FilterDecision(False, f"unsupported-language:{normalized_lang}")
+
+        if candidate.reward_usd is None:
+            return FilterDecision(False, "missing-explicit-reward")
+        if candidate.reward_usd < self.thresholds.min_reward_usd:
+            return FilterDecision(False, f"reward-too-low:{candidate.reward_usd}")
+
+        return FilterDecision(True, "passed")
