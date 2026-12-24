@@ -88,13 +88,13 @@ class FilterEngine:
             return "Markdown"
         return None
 
-    def evaluate(
+    def evaluate_preliminary(
         self,
         candidate: BountyCandidate,
         *,
         now: datetime | None = None,
     ) -> FilterDecision:
-        """Return accepted=True only when candidate clears every mandatory guard."""
+        """Run zero-extra-API checks before calling competing-PR or bot-comment endpoints."""
         current = now or datetime.now(UTC)
 
         if candidate.is_archived:
@@ -128,15 +128,6 @@ class FilterEngine:
             if keyword in lowered_text:
                 return FilterDecision(False, f"blocked-keyword:{keyword}")
 
-        # Source bot confirmation requirement (prevents fake Algora label spoofing).
-        source_cfg = self.sources.sources.get(candidate.source)
-        if (
-            source_cfg
-            and source_cfg.require_bot_confirmation
-            and not candidate.trusted_bot_confirmed
-        ):
-            return FilterDecision(False, "unverified-bounty-bot")
-
         if candidate.repo_stars < self.thresholds.min_repo_stars:
             return FilterDecision(False, f"low-stars:{candidate.repo_stars}")
 
@@ -152,9 +143,6 @@ class FilterEngine:
         if candidate.comments_count > self.thresholds.max_comments:
             return FilterDecision(False, f"high-comments:{candidate.comments_count}")
 
-        if candidate.competing_prs_count > self.thresholds.max_competing_prs:
-            return FilterDecision(False, f"high-competition-prs:{candidate.competing_prs_count}")
-
         normalized_lang = self.normalize_language(
             candidate.language, candidate.title, candidate.body
         )
@@ -169,5 +157,30 @@ class FilterEngine:
             return FilterDecision(False, "missing-explicit-reward")
         if candidate.reward_usd < self.thresholds.min_reward_usd:
             return FilterDecision(False, f"reward-too-low:{candidate.reward_usd}")
+
+        return FilterDecision(True, "passed-preliminary")
+
+    def evaluate(
+        self,
+        candidate: BountyCandidate,
+        *,
+        now: datetime | None = None,
+    ) -> FilterDecision:
+        """Return accepted=True only when candidate clears every mandatory guard."""
+        prelim = self.evaluate_preliminary(candidate, now=now)
+        if not prelim.accepted:
+            return prelim
+
+        # Source bot confirmation requirement (prevents fake Algora label spoofing).
+        source_cfg = self.sources.sources.get(candidate.source)
+        if (
+            source_cfg
+            and source_cfg.require_bot_confirmation
+            and not candidate.trusted_bot_confirmed
+        ):
+            return FilterDecision(False, "unverified-bounty-bot")
+
+        if candidate.competing_prs_count > self.thresholds.max_competing_prs:
+            return FilterDecision(False, f"high-competition-prs:{candidate.competing_prs_count}")
 
         return FilterDecision(True, "passed")

@@ -12,7 +12,7 @@ from github.Issue import Issue
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from bounty_bot.config import SourcesConfig
-from bounty_bot.discovery.filters import extract_reward_usd
+from bounty_bot.discovery.filters import FilterDecision, extract_reward_usd
 from bounty_bot.models import BountyCandidate
 from bounty_bot.payout.network_matcher import detect_payout_network
 
@@ -101,7 +101,13 @@ class GitHubScout:
         source_name: str,
         bot_logins: list[str],
         require_bot_confirmation: bool,
-    ) -> BountyCandidate | None:
+        preliminary_filter: Callable[[BountyCandidate], FilterDecision] | None = None,
+    ) -> tuple[BountyCandidate, str | None] | None:
+        """Build candidate, running preliminary filter BEFORE extra API calls.
+
+        Returns (candidate, pre_reject_reason). When pre_reject_reason is not None,
+        neither bot comments nor competing PRs were fetched (saves Search API quota).
+        """
         try:
             repo = issue.repository
             labels = [lbl.name for lbl in issue.labels]
@@ -109,13 +115,7 @@ class GitHubScout:
             title = issue.title or ""
             reward_usd = extract_reward_usd(title, body, labels)
             payout = detect_payout_network(title, body, labels)
-            bot_confirmed = (
-                self._has_trusted_bot_comment(issue, bot_logins)
-                if require_bot_confirmation or bot_logins
-                else False
-            )
-            competing_prs = self._count_competing_prs(repo.full_name, issue.number)
-            return BountyCandidate(
+            candidate = BountyCandidate(
                 repo_full_name=repo.full_name,
                 issue_number=issue.number,
                 issue_url=issue.html_url,
@@ -125,10 +125,10 @@ class GitHubScout:
                 language=repo.language,
                 reward_usd=reward_usd,
                 source=source_name,
-                trusted_bot_confirmed=bot_confirmed,
+                trusted_bot_confirmed=False,
                 repo_stars=repo.stargazers_count,
                 comments_count=issue.comments,
-                competing_prs_count=competing_prs,
+                competing_prs_count=0,
                 assignees_count=len(issue.assignees),
                 is_archived=bool(repo.archived),
                 is_fork=bool(repo.fork),
@@ -137,6 +137,22 @@ class GitHubScout:
                 repo_pushed_at=_ensure_utc(repo.pushed_at) if repo.pushed_at else None,
                 payout=payout,
             )
+
+            # Cheap deterministic gate BEFORE any extra Search / Comments API calls.
+            if preliminary_filter is not None:
+                prelim = preliminary_filter(candidate)
+                if not prelim.accepted:
+                    return candidate, prelim.reason
+
+            bot_confirmed = (
+                self._has_trusted_bot_comment(issue, bot_logins)
+                if require_bot_confirmation or bot_logins
+                else False
+            )
+            competing_prs = self._count_competing_prs(repo.full_name, issue.number)
+            candidate.trusted_bot_confirmed = bot_confirmed
+            candidate.competing_prs_count = competing_prs
+            return candidate, None
         except GithubException as exc:
             logger.warning("Skipping issue due to GitHub API error: %s", exc.status)
             return None
@@ -145,20 +161,46 @@ class GitHubScout:
         self,
         *,
         should_include: Callable[[str, str], bool] | None = None,
+        preliminary_filter: Callable[[BountyCandidate], FilterDecision] | None = None,
     ) -> list[BountyCandidate]:
         """Collect unique candidate bounty issues across all enabled sources."""
+        candidates, _ = self.discover_with_stats(
+            should_include=should_include,
+            preliminary_filter=preliminary_filter,
+        )
+        return candidates
+
+    def discover_with_stats(
+        self,
+        *,
+        should_include: Callable[[str, str], bool] | None = None,
+        preliminary_filter: Callable[[BountyCandidate], FilterDecision] | None = None,
+    ) -> tuple[list[BountyCandidate], dict[str, object]]:
+        """Discover candidates across all sources while returning per-source diagnostics."""
         seen_keys: set[str] = set()
         candidates: list[BountyCandidate] = []
+        pre_rejected: list[tuple[BountyCandidate, str]] = []
+        source_raw: dict[str, int] = {}
+        source_skipped_seen: dict[str, int] = {}
+        source_pre_rejected: dict[str, int] = {}
+        source_enriched: dict[str, int] = {}
+        rate_limited_sources: list[str] = []
 
         for source_name, cfg in self.sources.sources.items():
             if not cfg.enabled:
                 continue
+            source_raw[source_name] = 0
+            source_skipped_seen[source_name] = 0
+            source_pre_rejected[source_name] = 0
+            source_enriched[source_name] = 0
             for query in cfg.queries:
                 try:
                     issues = self._search_issues(query)
                 except RateLimitExceededException:
-                    logger.warning("Rate limit reached; stopping discovery early.")
-                    return candidates
+                    logger.warning("Rate limit reached on source %s.", source_name)
+                    if source_name not in rate_limited_sources:
+                        rate_limited_sources.append(source_name)
+                    break
                 except GithubException as exc:
                     logger.warning("Query failed for %s: %s", source_name, exc.status)
                     continue
@@ -168,18 +210,36 @@ class GitHubScout:
                     if issue_key in seen_keys:
                         continue
                     seen_keys.add(issue_key)
+                    source_raw[source_name] += 1
 
                     updated_iso = _ensure_utc(issue.updated_at).isoformat()
                     if should_include is not None and not should_include(issue_key, updated_iso):
+                        source_skipped_seen[source_name] += 1
                         continue
 
-                    candidate = self._to_candidate(
+                    result = self._to_candidate(
                         issue,
                         source_name=source_name,
                         bot_logins=cfg.bot_logins,
                         require_bot_confirmation=cfg.require_bot_confirmation,
+                        preliminary_filter=preliminary_filter,
                     )
-                    if candidate is not None:
+                    if result is None:
+                        continue
+                    candidate, pre_reason = result
+                    if pre_reason is not None:
+                        source_pre_rejected[source_name] += 1
+                        pre_rejected.append((candidate, pre_reason))
+                    else:
+                        source_enriched[source_name] += 1
                         candidates.append(candidate)
 
-        return candidates
+        stats: dict[str, object] = {
+            "source_raw": source_raw,
+            "source_skipped_seen": source_skipped_seen,
+            "source_pre_rejected": source_pre_rejected,
+            "source_enriched": source_enriched,
+            "pre_rejected": pre_rejected,
+            "rate_limited_sources": rate_limited_sources,
+        }
+        return candidates, stats

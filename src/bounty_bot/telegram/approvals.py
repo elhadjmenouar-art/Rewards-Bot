@@ -139,6 +139,55 @@ def format_approval_card(
     return "\n".join(lines)
 
 
+def format_scout_summary(
+    *,
+    raw_total: int,
+    passed_total: int,
+    shortlisted_total: int,
+    cards_sent: int,
+    source_raw: dict[str, int],
+    source_passed: dict[str, int],
+    source_skipped_seen: dict[str, int],
+    top_reasons: list[tuple[str, int]],
+    rate_limited_sources: list[str],
+    groq_remaining_today: int,
+    external_pr_enabled: bool,
+) -> str:
+    """Format a concise Arabic run summary sent to Telegram on manual dispatch."""
+    lines = [
+        "ملخص تشغيل Bounty Scout اليدوي",
+        (
+            f"الإجمالي: Scouted {raw_total} raw -> "
+            f"{passed_total} passed -> {shortlisted_total} shortlisted"
+        ),
+        f"بطاقات مرسلة للمراجعة: {cards_sent}",
+        f"المتبقي من حصة Groq اليوم: {groq_remaining_today}",
+        "",
+        "حسب المصدر:",
+    ]
+    for source_name, raw_count in source_raw.items():
+        skipped = source_skipped_seen.get(source_name, 0)
+        passed = source_passed.get(source_name, 0)
+        lines.append(f"- {source_name}: {raw_count} خام | {skipped} سابق | {passed} مقبول")
+
+    if rate_limited_sources:
+        lines.append(f"تنبيه Rate Limit: {', '.join(rate_limited_sources)}")
+
+    if top_reasons:
+        lines.append("")
+        lines.append("أبرز أسباب الرفض:")
+        for reason, count in top_reasons[:5]:
+            lines.append(f"- {reason}: {count}")
+
+    mode_note = (
+        "الرفع الخارجي مفعّل بعد موافقتك فقط."
+        if external_pr_enabled
+        else "الرفع الخارجي معطّل (ENABLE_EXTERNAL_PR=false)."
+    )
+    lines.extend(["", mode_note])
+    return "\n".join(lines)
+
+
 def process_telegram_updates(
     *,
     client: TelegramClient,

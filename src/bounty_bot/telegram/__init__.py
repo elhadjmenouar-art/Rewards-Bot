@@ -4,6 +4,7 @@ from bounty_bot.telegram.approvals import (
     ParsedCallback,
     build_approval_keyboard,
     format_approval_card,
+    format_scout_summary,
     parse_callback_data,
     process_telegram_updates,
 )
@@ -14,6 +15,7 @@ __all__ = [
     "TelegramClient",
     "build_approval_keyboard",
     "format_approval_card",
+    "format_scout_summary",
     "parse_callback_data",
     "process_telegram_updates",
 ]

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from bounty_bot.submit.pr_submitter import submit_approved_pr
 from bounty_bot.telegram.approvals import (
     build_approval_keyboard,
     format_approval_card,
+    format_scout_summary,
     process_telegram_updates,
 )
 from bounty_bot.telegram.client import TelegramAPIError, TelegramClient
@@ -67,7 +69,7 @@ def _shallow_clone(repo_full_name: str, dest: Path) -> bool:
         return False
 
 
-def cmd_scout(settings: Settings) -> int:
+def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
     """Discover, filter, score, draft, verify, and send Telegram approval cards (NO Auto-Submit)."""
     sources = load_sources_config(settings.sources_path)
     scoring = load_scoring_config(settings.scoring_path)
@@ -80,11 +82,37 @@ def cmd_scout(settings: Settings) -> int:
     filters = FilterEngine(sources, scoring.thresholds)
     scorer = FeasibilityScorer(scoring, sources)
 
-    raw_candidates = scout.discover(should_include=store.should_process_issue)
+    enriched_candidates, discover_stats = scout.discover_with_stats(
+        should_include=store.should_process_issue,
+        preliminary_filter=filters.evaluate_preliminary,
+    )
+    source_raw = dict(discover_stats["source_raw"])  # type: ignore[arg-type]
+    source_skipped_seen = dict(discover_stats["source_skipped_seen"])  # type: ignore[arg-type]
+    rate_limited_sources = list(discover_stats["rate_limited_sources"])  # type: ignore[arg-type]
+    pre_rejected = list(discover_stats["pre_rejected"])  # type: ignore[arg-type]
+
+    source_passed: dict[str, int] = {name: 0 for name in source_raw}
+    reason_counter: Counter[str] = Counter()
+
+    for candidate, reason in pre_rejected:
+        reason_counter[reason] += 1
+        store.upsert_issue(
+            issue_key=candidate.issue_key,
+            status=IssueStatus.REJECTED,
+            updated_at=candidate.updated_at.isoformat(),
+            source=candidate.source,
+            reward_usd=candidate.reward_usd,
+            payout_network=(
+                candidate.payout.network if candidate.payout else PayoutNetwork.UNKNOWN
+            ),
+            reason=reason,
+        )
+
     accepted = []
-    for candidate in raw_candidates:
+    for candidate in enriched_candidates:
         decision = filters.evaluate(candidate)
         if not decision.accepted:
+            reason_counter[decision.reason] += 1
             store.upsert_issue(
                 issue_key=candidate.issue_key,
                 status=IssueStatus.REJECTED,
@@ -97,14 +125,19 @@ def cmd_scout(settings: Settings) -> int:
                 reason=decision.reason,
             )
             continue
+        source_passed[candidate.source] = source_passed.get(candidate.source, 0) + 1
         accepted.append(candidate)
 
     shortlist = scorer.rank(accepted)
+    raw_total = sum(source_raw.values())
+    cards_sent = 0
+    summary_sent = False
     logger.info(
-        "Scouted %d raw -> %d passed filters -> %d shortlisted",
-        len(raw_candidates),
+        "Scouted %d raw -> %d passed filters -> %d shortlisted (sources=%s)",
+        raw_total,
         len(accepted),
         len(shortlist),
+        source_raw,
     )
 
     groq_client: GroqTriageClient | None = None
@@ -241,12 +274,53 @@ def cmd_scout(settings: Settings) -> int:
                             reply_markup=build_approval_keyboard(approval),
                         )
                         approval.telegram_message_id = msg_id
+                        cards_sent += 1
                     except TelegramAPIError as exc:
                         logger.warning("Failed to send Telegram card: %s", exc)
     finally:
+        should_send_summary = send_summary or (
+            os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
+        )
+        remaining_groq = store.remaining_groq_requests(scoring.groq.max_requests_per_day)
+        top_reasons = reason_counter.most_common(5)
+        if should_send_summary and tg_client is not None and settings.telegram_chat_id:
+            summary_text = format_scout_summary(
+                raw_total=raw_total,
+                passed_total=len(accepted),
+                shortlisted_total=len(shortlist),
+                cards_sent=cards_sent,
+                source_raw=source_raw,
+                source_passed=source_passed,
+                source_skipped_seen=source_skipped_seen,
+                top_reasons=top_reasons,
+                rate_limited_sources=rate_limited_sources,
+                groq_remaining_today=remaining_groq,
+                external_pr_enabled=settings.can_submit_external_pr,
+            )
+            try:
+                tg_client.send_message(
+                    chat_id=settings.telegram_chat_id,
+                    text=redact_secrets(summary_text, runtime_secrets),
+                )
+                summary_sent = True
+            except TelegramAPIError as exc:
+                logger.warning("Failed to send manual scout summary: %s", exc)
         if tg_client is not None:
             tg_client.close()
         store.state.last_scout_run = datetime.now(UTC).isoformat()
+        store.state.last_scout_summary = {
+            "raw_total": raw_total,
+            "passed_total": len(accepted),
+            "shortlisted_total": len(shortlist),
+            "cards_sent": cards_sent,
+            "summary_sent": summary_sent,
+            "source_raw": source_raw,
+            "source_skipped_seen": source_skipped_seen,
+            "source_passed": source_passed,
+            "rate_limited_sources": rate_limited_sources,
+            "top_reasons": {k: v for k, v in top_reasons},
+            "groq_remaining_today": remaining_groq,
+        }
         store.save()
 
     return 0
@@ -347,11 +421,16 @@ def main(argv: list[str] | None = None) -> int:
         choices=("scout", "poll-approvals", "cleanup", "status"),
         help="Workflow command to execute",
     )
+    parser.add_argument(
+        "--send-summary",
+        action="store_true",
+        help="Send a statistical run summary message to Telegram even if 0 cards were found",
+    )
     args = parser.parse_args(argv)
     settings = Settings.from_env()
 
     if args.command == "scout":
-        return cmd_scout(settings)
+        return cmd_scout(settings, send_summary=args.send_summary)
     if args.command == "poll-approvals":
         return cmd_poll_approvals(settings)
     if args.command == "cleanup":

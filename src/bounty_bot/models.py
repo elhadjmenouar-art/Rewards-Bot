@@ -155,3 +155,4 @@ class BotState(BaseModel):
     groq_usage: GroqUsage = Field(default_factory=GroqUsage)
     last_scout_run: str | None = None
     last_poll_run: str | None = None
+    last_scout_summary: dict[str, object] | None = None

@@ -154,3 +154,26 @@ def test_format_card_masks_wallet_and_warns_when_disabled() -> None:
     assert full_wallet not in card
     assert "T9yD...uWwb" in card
     assert "معطّل" in card
+
+
+def test_format_scout_summary_includes_all_sources_and_zero_state() -> None:
+    from bounty_bot.telegram.approvals import format_scout_summary
+
+    text = format_scout_summary(
+        raw_total=12,
+        passed_total=0,
+        shortlisted_total=0,
+        cards_sent=0,
+        source_raw={"opire": 5, "algora_verified_orgs": 4, "official_repo_bounty": 3},
+        source_passed={"opire": 0, "algora_verified_orgs": 0, "official_repo_bounty": 0},
+        source_skipped_seen={"opire": 5, "algora_verified_orgs": 0, "official_repo_bounty": 0},
+        top_reasons=[("low-stars:2", 4)],
+        rate_limited_sources=[],
+        groq_remaining_today=60,
+        external_pr_enabled=False,
+    )
+    assert "Scouted 12 raw -> 0 passed -> 0 shortlisted" in text
+    assert "opire" in text
+    assert "algora_verified_orgs" in text
+    assert "official_repo_bounty" in text
+    assert "ENABLE_EXTERNAL_PR=false" in text

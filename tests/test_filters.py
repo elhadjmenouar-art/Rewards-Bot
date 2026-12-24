@@ -93,3 +93,72 @@ def test_extract_reward_usd_prefers_explicit_markers() -> None:
     assert extract_reward_usd("Fix parser", "/bounty $75", []) == 75.0
     assert extract_reward_usd("Bug", "Bounty: $120 USDC", []) == 120.0
     assert extract_reward_usd("Typo fix", "No money mentioned", []) is None
+
+
+def test_preliminary_skips_bot_and_competing_pr_checks() -> None:
+    candidate = _make_candidate(
+        source="algora_verified_orgs",
+        trusted_bot_confirmed=False,
+        competing_prs_count=99,
+    )
+    engine = _engine()
+    assert engine.evaluate_preliminary(candidate).accepted is True
+    assert engine.evaluate(candidate).accepted is False
+    assert engine.evaluate(candidate).reason == "unverified-bounty-bot"
+
+
+def test_github_scout_skips_extra_api_calls_when_pre_rejected() -> None:
+    from types import SimpleNamespace
+
+    from bounty_bot.discovery.github_scout import GitHubScout
+
+    now = datetime.now(UTC)
+    fake_issue = SimpleNamespace(
+        number=7,
+        html_url="https://github.com/acme/tiny/issues/7",
+        title="Fix bug",
+        body="Reward: $50",
+        labels=[],
+        comments=0,
+        assignees=[],
+        created_at=now - timedelta(days=1),
+        updated_at=now,
+        pull_request=None,
+        repository=SimpleNamespace(
+            full_name="acme/tiny",
+            language="Python",
+            stargazers_count=2,
+            archived=False,
+            fork=False,
+            pushed_at=now,
+        ),
+    )
+
+    scout = GitHubScout(load_sources_config(Path("config/sources.yaml")))
+    called = {"prs": 0, "comments": 0}
+
+    def fake_prs(repo: str, num: int) -> int:
+        _ = (repo, num)
+        called["prs"] += 1
+        return 0
+
+    def fake_bot(issue: object, logins: list[str]) -> bool:
+        _ = (issue, logins)
+        called["comments"] += 1
+        return False
+
+    scout._count_competing_prs = fake_prs  # type: ignore[method-assign]
+    scout._has_trusted_bot_comment = fake_bot  # type: ignore[method-assign]
+
+    res = scout._to_candidate(
+        fake_issue,  # type: ignore[arg-type]
+        source_name="algora_verified_orgs",
+        bot_logins=["algora-pbc[bot]"],
+        require_bot_confirmation=True,
+        preliminary_filter=_engine().evaluate_preliminary,
+    )
+    assert res is not None
+    _, reason = res
+    assert reason == "low-stars:2"
+    assert called["prs"] == 0
+    assert called["comments"] == 0
