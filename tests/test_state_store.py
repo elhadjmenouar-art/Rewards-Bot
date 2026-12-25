@@ -63,7 +63,7 @@ def test_human_approval_checks_sender_nonce_and_single_use(tmp_path: Path) -> No
     store = StateStore(tmp_path / "state.json")
     store.load()
 
-    approval = store.register_pending_approval(
+    approval, raw_nonce = store.register_pending_approval(
         issue_key="org/repo#3",
         issue_url="https://github.com/org/repo/issues/3",
         draft_path="drafts/org_repo_3.patch",
@@ -71,11 +71,15 @@ def test_human_approval_checks_sender_nonce_and_single_use(tmp_path: Path) -> No
         payout_network=PayoutNetwork.POLYGON,
         should_attach_wallet=True,
     )
+    store.save()
+    persisted_json = (tmp_path / "state.json").read_text(encoding="utf-8")
+    assert raw_nonce not in persisted_json
+    assert len(approval.nonce_hash) == 64
 
     with pytest.raises(StateTransitionError, match="Unauthorized"):
         store.record_human_decision(
             short_id=approval.short_id,
-            nonce=approval.nonce,
+            nonce=raw_nonce,
             approved=True,
             from_chat_id="999999",
             expected_chat_id="123456",
@@ -92,7 +96,7 @@ def test_human_approval_checks_sender_nonce_and_single_use(tmp_path: Path) -> No
 
     decided = store.record_human_decision(
         short_id=approval.short_id,
-        nonce=approval.nonce,
+        nonce=raw_nonce,
         approved=True,
         from_chat_id="123456",
         expected_chat_id="123456",
@@ -104,7 +108,7 @@ def test_human_approval_checks_sender_nonce_and_single_use(tmp_path: Path) -> No
     with pytest.raises(StateTransitionError, match="already finalized"):
         store.record_human_decision(
             short_id=approval.short_id,
-            nonce=approval.nonce,
+            nonce=raw_nonce,
             approved=True,
             from_chat_id="123456",
             expected_chat_id="123456",

@@ -257,7 +257,7 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
 
                 payout_net = candidate.payout.network if candidate.payout else PayoutNetwork.UNKNOWN
                 should_attach = bool(candidate.payout and candidate.payout.should_attach_wallet)
-                approval = store.register_pending_approval(
+                approval, raw_nonce = store.register_pending_approval(
                     issue_key=candidate.issue_key,
                     issue_url=candidate.issue_url,
                     draft_path=draft.patch_path,
@@ -283,7 +283,7 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                         msg_id = tg_client.send_message(
                             chat_id=settings.telegram_chat_id,
                             text=card,
-                            reply_markup=build_approval_keyboard(approval),
+                            reply_markup=build_approval_keyboard(approval, raw_nonce),
                         )
                         approval.telegram_message_id = msg_id
                         cards_sent += 1
@@ -351,6 +351,7 @@ def cmd_poll_approvals(settings: Settings) -> int:
         logger.info("Telegram credentials not configured; skipping poll.")
         return 0
 
+    prev_offset = store.state.telegram_offset
     with TelegramClient(settings.telegram_bot_token.get_secret_value()) as tg_client:
         decided = process_telegram_updates(
             client=tg_client,
@@ -384,19 +385,33 @@ def cmd_poll_approvals(settings: Settings) -> int:
                 except TelegramAPIError as exc:
                     logger.warning("Failed to send decision follow-up: %s", exc)
 
-    store.state.last_poll_run = datetime.now(UTC).isoformat()
-    store.save()
+    if decided or store.state.telegram_offset != prev_offset:
+        store.state.last_poll_run = datetime.now(UTC).isoformat()
+        store.save()
+    else:
+        logger.info("No new Telegram decisions; skipping state commit.")
     return 0
 
 
 def cmd_cleanup(settings: Settings) -> int:
-    """Remove old draft files beyond configured retention window."""
+    """Remove old draft files beyond retention window, preserving active approvals."""
     scoring = load_scoring_config(settings.scoring_path)
+    store = StateStore(settings.state_path)
+    state = store.load()
+    protected: set[Path] = set()
+    for approval in state.pending_approvals.values():
+        if approval.status in {IssueStatus.PENDING_APPROVAL, IssueStatus.APPROVED}:
+            patch_path = Path(approval.draft_path)
+            protected.add(patch_path.resolve())
+            protected.add(patch_path.with_suffix(".json").resolve())
+
     cutoff = datetime.now(UTC) - timedelta(days=scoring.schedule.draft_retention_days)
     removed = 0
     if settings.drafts_dir.exists():
         for file_path in settings.drafts_dir.iterdir():
             if not file_path.is_file() or file_path.name == ".gitkeep":
+                continue
+            if file_path.resolve() in protected:
                 continue
             mtime = datetime.fromtimestamp(file_path.stat().st_mtime, tz=UTC)
             if mtime < cutoff:

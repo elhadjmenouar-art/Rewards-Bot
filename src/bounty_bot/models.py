@@ -122,7 +122,7 @@ class PendingApproval(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     short_id: str = Field(min_length=6, max_length=24)
-    nonce: str = Field(min_length=8, max_length=32)
+    nonce_hash: str = Field(min_length=64, max_length=64)
     issue_key: str
     issue_url: str
     draft_path: str

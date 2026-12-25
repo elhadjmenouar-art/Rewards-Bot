@@ -61,6 +61,18 @@ class TriageDraft(BaseModel):
     proposed_edits: list[FileEdit] = Field(default_factory=list, max_length=3)
 
 
+def _extract_json_object(raw_text: str) -> str:
+    """Extract the outermost JSON object from text if wrapped in prose or fences."""
+    stripped = raw_text.strip()
+    if stripped.startswith("{") and stripped.endswith("}"):
+        return stripped
+    start = stripped.find("{")
+    end = stripped.rfind("}")
+    if start != -1 and end > start:
+        return stripped[start : end + 1]
+    return stripped
+
+
 class GroqTriageClient:
     """Wraps the official Groq SDK with strict free-tier rate and daily quota limits."""
 
@@ -93,12 +105,19 @@ class GroqTriageClient:
         if self._last_call_monotonic > 0 and wait_needed > 0:
             time.sleep(wait_needed)
 
-    def _build_user_prompt(self, candidate: BountyCandidate, repo_context: str) -> str:
-        safe_title = redact_secrets(candidate.title, self.runtime_secrets)
-        safe_body = redact_secrets(candidate.body[:4000], self.runtime_secrets)
-        safe_ctx = redact_secrets(
-            repo_context[: self.config.max_context_chars], self.runtime_secrets
+    def _build_user_prompt(
+        self,
+        candidate: BountyCandidate,
+        repo_context: str,
+        *,
+        max_context_chars: int | None = None,
+    ) -> str:
+        ctx_limit = (
+            max_context_chars if max_context_chars is not None else self.config.max_context_chars
         )
+        safe_title = redact_secrets(candidate.title, self.runtime_secrets)
+        safe_body = redact_secrets(candidate.body[:3500], self.runtime_secrets)
+        safe_ctx = redact_secrets(repo_context[:ctx_limit], self.runtime_secrets)
         return (
             "Analyze the bounty issue below and produce JSON with keys:\n"
             '{"worth_pursuing": bool, "risk_level": "low"|"medium"|"high", '
@@ -122,21 +141,33 @@ class GroqTriageClient:
         wait=wait_exponential(multiplier=3, min=3, max=15),
         retry=retry_if_exception_type(RateLimitError),
     )
-    def _call_model(self, model: str, user_prompt: str) -> str:
+    def _call_model(
+        self,
+        model: str,
+        user_prompt: str,
+        *,
+        use_json_mode: bool = True,
+    ) -> str:
         self._enforce_budget_and_pace()
         self._last_call_monotonic = time.monotonic()
         self._run_requests += 1
         self.state_store.record_groq_request(1)
 
-        response = self.client.chat.completions.create(
-            model=model,
-            temperature=self.config.temperature,
-            response_format={"type": "json_object"},
-            messages=[
+        kwargs: dict[str, object] = {
+            "model": model,
+            "temperature": self.config.temperature,
+            "max_completion_tokens": 2048,
+            "messages": [
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {"role": "user", "content": user_prompt},
             ],
-        )
+        }
+        if model.startswith("openai/gpt-oss-"):
+            kwargs["reasoning_effort"] = "low"
+        if use_json_mode:
+            kwargs["response_format"] = {"type": "json_object"}
+
+        response = self.client.chat.completions.create(**kwargs)  # type: ignore[arg-type]
         content = response.choices[0].message.content or ""
         return content.strip()
 
@@ -146,14 +177,22 @@ class GroqTriageClient:
         repo_context: str,
     ) -> TriageDraft | None:
         """Ask Groq for a single-pass structured triage + optional small patch draft."""
-        prompt = self._build_user_prompt(candidate, repo_context)
-        models = (self.config.model, self.config.fallback_model)
+        attempts = (
+            (self.config.model, self.config.max_context_chars, True),
+            (self.config.fallback_model, min(self.config.max_context_chars, 9000), True),
+            (self.config.fallback_model, min(self.config.max_context_chars, 6000), False),
+        )
         self.last_error = None
 
-        for model in models:
+        for model, ctx_limit, use_json_mode in attempts:
+            prompt = self._build_user_prompt(
+                candidate,
+                repo_context,
+                max_context_chars=ctx_limit,
+            )
             try:
-                raw_json = self._call_model(model, prompt)
-                parsed = json.loads(raw_json)
+                raw_text = self._call_model(model, prompt, use_json_mode=use_json_mode)
+                parsed = json.loads(_extract_json_object(raw_text))
                 return TriageDraft.model_validate(parsed)
             except GroqQuotaExhaustedError:
                 raise
@@ -164,9 +203,10 @@ class GroqTriageClient:
             except APIStatusError as exc:
                 self.last_error = f"{model}:http_{exc.status_code}"
                 logger.warning(
-                    "Groq API status error on %s (%s): %s",
+                    "Groq API status error on %s (%s, json_mode=%s): %s",
                     model,
                     exc.status_code,
+                    use_json_mode,
                     redact_secrets(str(exc)[:180], self.runtime_secrets),
                 )
                 continue

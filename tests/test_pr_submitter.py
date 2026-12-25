@@ -6,13 +6,14 @@ from pydantic import SecretStr
 
 from bounty_bot.config import Settings
 from bounty_bot.models import IssueStatus, PayoutNetwork, PendingApproval
+from bounty_bot.state_store import hash_nonce
 from bounty_bot.submit.pr_submitter import submit_approved_pr
 
 
 def test_submit_refuses_unapproved_item() -> None:
     approval = PendingApproval(
         short_id="a1b2c3d4",
-        nonce="0123456789ab",
+        nonce_hash=hash_nonce("0123456789ab"),
         issue_key="org/repo#1",
         issue_url="https://github.com/org/repo/issues/1",
         draft_path="drafts/org_repo_1.patch",
@@ -31,7 +32,7 @@ def test_submit_refuses_unapproved_item() -> None:
 def test_submit_stays_disabled_without_pat_or_opt_in() -> None:
     approval = PendingApproval(
         short_id="a1b2c3d4",
-        nonce="0123456789ab",
+        nonce_hash=hash_nonce("0123456789ab"),
         issue_key="org/repo#1",
         issue_url="https://github.com/org/repo/issues/1",
         draft_path="drafts/org_repo_1.patch",

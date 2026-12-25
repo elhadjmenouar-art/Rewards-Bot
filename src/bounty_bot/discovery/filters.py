@@ -11,18 +11,31 @@ from bounty_bot.models import BountyCandidate, PayoutNetwork
 
 # Contextual bounty amount patterns (avoids random "$1" prices in unrelated prose).
 _CONTEXT_REWARD_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"/bounty\s+\$?\s*(\d{1,5}(?:[.,]\d{1,2})?)", re.IGNORECASE),
-    re.compile(r"/reward\s+\$?\s*(\d{1,5}(?:[.,]\d{1,2})?)", re.IGNORECASE),
+    re.compile(r"(?m)^\s*/bounty\s+\$?\s*(\d{1,5}(?:[.,]\d{1,2})?)\b", re.IGNORECASE),
+    re.compile(r"(?m)^\s*/reward\s+\$?\s*(\d{1,5}(?:[.,]\d{1,2})?)\b", re.IGNORECASE),
     re.compile(
-        r"\b(?:bounty|reward|prize|payout)\s*[:=\-]\s*\$?\s*(\d{1,5}(?:[.,]\d{1,2})?)",
+        r"\b(?:bounty|reward|prize|payout)\s*[:=\-]\s*\$?\s*(\d{1,5}(?:[.,]\d{1,2})?)\b",
         re.IGNORECASE,
     ),
     re.compile(r"\$\s*(\d{2,5}(?:[.,]\d{1,2})?)\s*(?:usd|usdc|usdt|bounty|reward)?", re.IGNORECASE),
     re.compile(r"\b(\d{2,5}(?:[.,]\d{1,2})?)\s*(?:usd|usdc|usdt)\b", re.IGNORECASE),
 )
 
+# Opire appends a <details> block containing `<code>/reward 100</code>` to every issue.
+_OPIRE_FOOTER_RE = re.compile(
+    r"<details\b[^>]*>.*?using\s+opire.*?</details>",
+    re.IGNORECASE | re.DOTALL,
+)
+_HTML_CODE_TAG_RE = re.compile(r"<code\b[^>]*>.*?</code>", re.IGNORECASE | re.DOTALL)
+_ZERO_BOUNTY_LABEL_RE = re.compile(r"^(?:zero[-_\s]?bounty|no[-_\s]?bounty|unpaid|\$0)$", re.I)
+_ZERO_BOUNTY_TEXT_RE = re.compile(
+    r"(\[\s*\$?\s*0\s*\]|\bzero[-_\s]?bounty\b|\bno\s+cash\s+bounty\b|\bnot\s+paid\b|"
+    r"不付钱|不是现金|credit\s+only|\$0\s+(?:bounty|reward))",
+    re.IGNORECASE,
+)
+
 _DOCS_HINT_RE = re.compile(
-    r"\b(readme|docs?|documentation|typo|markdown|guide|tutorial|example|changelog)\b",
+    r"\b(readme|docs?|documentation|docs-only|typo|markdown|guide|tutorial|example|changelog)\b",
     re.IGNORECASE,
 )
 
@@ -43,17 +56,36 @@ _AUTO_CHECK_RE = re.compile(
 )
 
 
+def _strip_opire_boilerplate(text: str) -> str:
+    """Remove Opire instructional footer and inline <code>/reward 100</code> examples."""
+    cleaned = _OPIRE_FOOTER_RE.sub("", text)
+    cleaned = _HTML_CODE_TAG_RE.sub("", cleaned)
+    return cleaned
+
+
 def extract_reward_usd(
     title: str,
     body: str,
     labels: list[str] | None = None,
 ) -> float | None:
-    """Extract the clearest explicit USD/stablecoin reward figure from issue metadata."""
-    # Search labels first (highest precision), then title, then contextual body lines.
+    """Extract the clearest explicit USD/stablecoin reward figure from issue metadata.
+
+    Returns 0.0 when the issue explicitly marks itself as zero-bounty / unpaid ($0),
+    and ignores Opire's generic HTML footer containing `<code>/reward 100</code>`.
+    """
+    label_list = labels or []
+    if any(_ZERO_BOUNTY_LABEL_RE.match(lbl.strip()) for lbl in label_list):
+        return 0.0
+
+    clean_body = _strip_opire_boilerplate(body or "")
+    if _ZERO_BOUNTY_TEXT_RE.search(f"{title}\n{clean_body[:1000]}"):
+        return 0.0
+
+    # Search labels first (highest precision), then title, then sanitized body lines.
     search_buckets = (
-        " ".join(labels or ()),
+        " ".join(label_list),
         title,
-        body,
+        clean_body,
     )
     for bucket in search_buckets:
         if not bucket:
@@ -67,6 +99,8 @@ def extract_reward_usd(
                 value = float(raw_num)
             except ValueError:
                 continue
+            if value == 0.0:
+                return 0.0
             if 1.0 <= value <= 50000.0:
                 return value
     return None
@@ -183,6 +217,12 @@ class FilterEngine:
         elif normalized_lang.lower() not in self.allowed_languages and not is_docs_issue:
             return FilterDecision(False, f"unsupported-language:{normalized_lang}")
 
+        if candidate.reward_usd is not None and candidate.reward_usd == 0.0:
+            return FilterDecision(False, "zero-bounty-unpaid")
+        if any(_ZERO_BOUNTY_LABEL_RE.match(lbl.strip()) for lbl in candidate.labels):
+            return FilterDecision(False, "zero-bounty-unpaid")
+        if _ZERO_BOUNTY_TEXT_RE.search(f"{candidate.title}\n{candidate.body[:1000]}"):
+            return FilterDecision(False, "zero-bounty-unpaid")
         if candidate.reward_usd is None:
             return FilterDecision(False, "missing-explicit-reward")
         if candidate.reward_usd < self.thresholds.min_reward_usd:

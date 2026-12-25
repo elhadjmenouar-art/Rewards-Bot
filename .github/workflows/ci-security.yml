@@ -16,9 +16,10 @@ jobs:
       contents: read
 
     steps:
-      - name: Checkout repository
+      - name: Checkout repository (full history for gitleaks git)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up uv and Python 3.12
@@ -41,12 +42,23 @@ jobs:
       - name: Run unit tests
         run: uv run pytest -v
 
-      - name: Gitleaks CLI secret scan (MIT, free)
+      - name: Gitleaks CLI secret scan (git history + dir, SHA256 verified)
         env:
           GITLEAKS_VERSION: "8.24.2"
         run: |
-          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | tar -xz -C /usr/local/bin gitleaks
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+          TAR_NAME="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          CHECKSUMS_NAME="gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          BASE_URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSL "${BASE_URL}/${TAR_NAME}" -o "${TMP_DIR}/${TAR_NAME}"
+          curl -fsSL "${BASE_URL}/${CHECKSUMS_NAME}" -o "${TMP_DIR}/${CHECKSUMS_NAME}"
+          EXPECTED="$(grep -E "  ${TAR_NAME}$" "${TMP_DIR}/${CHECKSUMS_NAME}")"
+          test -n "${EXPECTED}"
+          (cd "${TMP_DIR}" && printf '%s\n' "${EXPECTED}" | sha256sum -c -)
+          tar -xzf "${TMP_DIR}/${TAR_NAME}" -C /usr/local/bin gitleaks
+          gitleaks git . --config .gitleaks.toml --no-banner --redact --exit-code 1
           gitleaks dir . --config .gitleaks.toml --no-banner --redact --exit-code 1
 
       - name: Zizmor workflow security audit

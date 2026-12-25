@@ -53,7 +53,7 @@ def parse_callback_data(raw: str) -> ParsedCallback | None:
     return ParsedCallback(approved=(prefix == APPROVE_PREFIX), short_id=short_id, nonce=nonce)
 
 
-def build_approval_keyboard(approval: PendingApproval) -> dict[str, Any]:
+def build_approval_keyboard(approval: PendingApproval, raw_nonce: str) -> dict[str, Any]:
     """Build exact required buttons: [موافق - ارفع PR] | [تجاهل] + issue link."""
     return {
         "inline_keyboard": [
@@ -61,13 +61,13 @@ def build_approval_keyboard(approval: PendingApproval) -> dict[str, Any]:
                 {
                     "text": "موافق - ارفع PR",
                     "callback_data": build_callback_data(
-                        approval.short_id, approval.nonce, approved=True
+                        approval.short_id, raw_nonce, approved=True
                     ),
                 },
                 {
                     "text": "تجاهل",
                     "callback_data": build_callback_data(
-                        approval.short_id, approval.nonce, approved=False
+                        approval.short_id, raw_nonce, approved=False
                     ),
                 },
             ],

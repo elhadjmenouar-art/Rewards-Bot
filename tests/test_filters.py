@@ -237,3 +237,68 @@ def test_blocks_unsupported_binance_payout_rail_and_allows_unknown_when_verifiab
         )
     )
     assert engine.evaluate_preliminary(unknown_task).accepted is True
+
+
+def test_ignores_opire_footer_boilerplate_and_rejects_zero_bounty() -> None:
+    opire_footer = (
+        "<details><summary>This repo is using Opire - what does it mean? 👇</summary><br/>"
+        "Everyone can add rewards for this issue commenting <code>/reward 100</code> "
+        "(replace <code>100</code> with the amount).</details>"
+    )
+    # Boilerplate alone must NOT be misread as $100.
+    assert extract_reward_usd("Fix parser bug", f"Normal bug report.\n{opire_footer}", []) is None
+    # Explicit zero-bounty label / title must return 0.0 and be rejected.
+    assert extract_reward_usd("[Bounty][$0] Docs", opire_footer, ["zero-bounty"]) == 0.0
+    assert extract_reward_usd("Standing task", "This is Zero-Bounty ($0)\n" + opire_footer) == 0.0
+    # Real top-level /reward command outside Opire boilerplate still works.
+    assert extract_reward_usd("Fix bug", "/reward 75\n\n" + opire_footer, []) == 75.0
+
+    zero_candidate = _make_candidate(
+        title="[Bounty][$0] Standing task",
+        body=opire_footer,
+        labels=["bounty", "zero-bounty"],
+        reward_usd=0.0,
+    )
+    decision = _engine().evaluate_preliminary(zero_candidate)
+    assert decision.accepted is False
+    assert decision.reason == "zero-bounty-unpaid"
+
+
+def test_groq_extract_json_object_and_cleanup_protection(tmp_path: Path) -> None:
+    import os
+
+    from bounty_bot.ai.groq_client import _extract_json_object
+    from bounty_bot.cli import cmd_cleanup
+    from bounty_bot.config import Settings
+    from bounty_bot.models import PayoutNetwork
+    from bounty_bot.state_store import StateStore
+
+    wrapped = 'Here is the result:\n```json\n{"worth_pursuing": false}\n```\n'
+    assert _extract_json_object(wrapped) == '{"worth_pursuing": false}'
+
+    drafts_dir = tmp_path / "drafts"
+    drafts_dir.mkdir()
+    active_patch = drafts_dir / "org_repo_1.patch"
+    active_meta = drafts_dir / "org_repo_1.json"
+    stale_patch = drafts_dir / "org_repo_99.patch"
+    for fp in (active_patch, active_meta, stale_patch):
+        fp.write_text("x", encoding="utf-8")
+        os.utime(fp, (1_600_000_000, 1_600_000_000))
+
+    state_file = tmp_path / "state.json"
+    store = StateStore(state_file)
+    store.load()
+    store.register_pending_approval(
+        issue_key="org/repo#1",
+        issue_url="https://github.com/org/repo/issues/1",
+        draft_path=str(active_patch),
+        updated_at="2026-12-01T00:00:00Z",
+        payout_network=PayoutNetwork.UNKNOWN,
+        should_attach_wallet=False,
+    )
+    store.save()
+
+    cmd_cleanup(Settings(state_path=state_file, drafts_dir=drafts_dir))
+    assert active_patch.exists()
+    assert active_meta.exists()
+    assert not stale_patch.exists()

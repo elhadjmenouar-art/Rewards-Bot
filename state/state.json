@@ -1036,14 +1036,14 @@
     },
     "Ikalus1988/MisakaNet#4751": {
       "issue_key": "Ikalus1988/MisakaNet#4751",
-      "status": "pending_approval",
+      "status": "ignored",
       "updated_at": "2026-12-09T10:46:23+00:00",
       "last_checked_at": "2026-12-24T11:31:15.529194+00:00",
       "source": "",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
       "feasibility_score": 0.0,
-      "reason": "Awaiting explicit Telegram approval",
+      "reason": "zero-bounty-opire-boilerplate-cleaned",
       "pr_url": null
     },
     "Ikalus1988/MisakaNet#4875": {
@@ -1590,16 +1590,16 @@
   "pending_approvals": {
     "7c8ad117": {
       "short_id": "7c8ad117",
-      "nonce": "b0a3fb1edb9c",
       "issue_key": "Ikalus1988/MisakaNet#4751",
       "issue_url": "https://github.com/Ikalus1988/MisakaNet/issues/4751",
       "draft_path": "drafts/Ikalus1988_MisakaNet_4751.patch",
       "payout_network": "UNKNOWN",
       "should_attach_wallet": false,
       "telegram_message_id": 6,
-      "status": "pending_approval",
+      "status": "ignored",
       "created_at": "2026-12-24T11:31:15.529176+00:00",
-      "decided_at": null
+      "decided_at": "2026-12-25T12:46:00+00:00",
+      "nonce_hash": "454240340bbd7e23ebf11b4f5ef4986517f50157896d5710d508c7efad656d7c"
     }
   },
   "groq_usage": {

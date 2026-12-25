@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import os
@@ -60,6 +61,11 @@ def generate_short_id() -> str:
 def generate_nonce() -> str:
     """Return a cryptographically strong one-time approval nonce."""
     return secrets.token_hex(6)
+
+
+def hash_nonce(raw_nonce: str) -> str:
+    """Return SHA-256 hex digest of a raw approval nonce for safe public-repo storage."""
+    return hashlib.sha256(raw_nonce.encode("utf-8")).hexdigest()
 
 
 class StateStore:
@@ -160,16 +166,16 @@ class StateStore:
         source: str = "",
         reward_usd: float | None = None,
         feasibility_score: float = 0.0,
-    ) -> PendingApproval:
-        """Register an item awaiting explicit human button approval on Telegram."""
+    ) -> tuple[PendingApproval, str]:
+        """Register an item awaiting Telegram approval; store only SHA-256 nonce_hash."""
         short_id = generate_short_id()
         while short_id in self.state.pending_approvals:
             short_id = generate_short_id()
 
-        nonce = generate_nonce()
+        raw_nonce = generate_nonce()
         approval = PendingApproval(
             short_id=short_id,
-            nonce=nonce,
+            nonce_hash=hash_nonce(raw_nonce),
             issue_key=issue_key,
             issue_url=issue_url,
             draft_path=draft_path,
@@ -188,7 +194,7 @@ class StateStore:
             reason="Awaiting explicit Telegram approval",
         )
         self.state.pending_approvals[short_id] = approval
-        return approval
+        return approval, raw_nonce
 
     def record_human_decision(
         self,
@@ -215,7 +221,7 @@ class StateStore:
             msg = f"Approval {short_id} already finalized as {approval.status}"
             raise StateTransitionError(msg)
 
-        if not hmac.compare_digest(approval.nonce, nonce):
+        if not hmac.compare_digest(approval.nonce_hash, hash_nonce(nonce)):
             msg = f"Invalid approval nonce for {short_id}"
             raise StateTransitionError(msg)
 

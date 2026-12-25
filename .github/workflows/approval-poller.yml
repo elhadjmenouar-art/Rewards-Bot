@@ -2,7 +2,7 @@ name: Telegram Approval Poller
 
 on:
   schedule:
-    # Runs every 60 minutes (~720 runs/month -> ~720 billed min/month, keeping ~50% buffer)
+    # Runs every 60 minutes (~720 runs/month on private quota; unlimited when Public)
     - cron: "5 * * * *"
   workflow_dispatch:
 
@@ -46,12 +46,22 @@ jobs:
       - name: Install dependencies
         run: uv sync --no-dev
 
-      - name: Install Gitleaks CLI (MIT, free)
+      - name: Install Gitleaks CLI (MIT, free) with SHA256 verification
         env:
           GITLEAKS_VERSION: "8.24.2"
         run: |
-          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | tar -xz -C /usr/local/bin gitleaks
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+          TAR_NAME="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          CHECKSUMS_NAME="gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          BASE_URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSL "${BASE_URL}/${TAR_NAME}" -o "${TMP_DIR}/${TAR_NAME}"
+          curl -fsSL "${BASE_URL}/${CHECKSUMS_NAME}" -o "${TMP_DIR}/${CHECKSUMS_NAME}"
+          EXPECTED="$(grep -E "  ${TAR_NAME}$" "${TMP_DIR}/${CHECKSUMS_NAME}")"
+          test -n "${EXPECTED}"
+          (cd "${TMP_DIR}" && printf '%s\n' "${EXPECTED}" | sha256sum -c -)
+          tar -xzf "${TMP_DIR}/${TAR_NAME}" -C /usr/local/bin gitleaks
 
       - name: Poll Telegram approval buttons
         run: uv run bounty-bot poll-approvals
@@ -61,12 +71,20 @@ jobs:
           gitleaks dir state --config .gitleaks.toml --no-banner --redact --exit-code 1
           gitleaks dir drafts --config .gitleaks.toml --no-banner --redact --exit-code 1
 
-      - name: Commit updated approval state
+      - name: Commit updated approval state (with rebase retry)
         run: |
+          set -euo pipefail
           if [ -n "$(git status --porcelain state/state.json drafts/)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add state/state.json drafts/
             git commit -m "chore(state): apply Telegram approval decisions [skip ci]"
-            git push origin main
+            for attempt in 1 2; do
+              git pull --rebase --autostash origin main
+              if git push origin main; then
+                exit 0
+              fi
+              sleep 3
+            done
+            exit 1
           fi

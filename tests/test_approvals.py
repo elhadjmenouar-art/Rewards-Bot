@@ -62,7 +62,7 @@ def test_callback_data_roundtrip_and_64_byte_limit() -> None:
 def test_keyboard_contains_exact_arabic_approval_buttons(tmp_path: Path) -> None:
     store = StateStore(tmp_path / "state.json")
     store.load()
-    approval = store.register_pending_approval(
+    approval, raw_nonce = store.register_pending_approval(
         issue_key="org/repo#1",
         issue_url="https://github.com/org/repo/issues/1",
         draft_path="drafts/org_repo_1.patch",
@@ -70,7 +70,7 @@ def test_keyboard_contains_exact_arabic_approval_buttons(tmp_path: Path) -> None
         payout_network=PayoutNetwork.TRC20,
         should_attach_wallet=True,
     )
-    markup = build_approval_keyboard(approval)
+    markup = build_approval_keyboard(approval, raw_nonce)
     row = markup["inline_keyboard"][0]
     assert row[0]["text"] == "موافق - ارفع PR"
     assert row[1]["text"] == "تجاهل"
@@ -79,7 +79,7 @@ def test_keyboard_contains_exact_arabic_approval_buttons(tmp_path: Path) -> None
 def test_process_updates_blocks_unauthorized_sender(tmp_path: Path) -> None:
     store = StateStore(tmp_path / "state.json")
     store.load()
-    approval = store.register_pending_approval(
+    approval, raw_nonce = store.register_pending_approval(
         issue_key="org/repo#2",
         issue_url="https://github.com/org/repo/issues/2",
         draft_path="drafts/org_repo_2.patch",
@@ -87,7 +87,7 @@ def test_process_updates_blocks_unauthorized_sender(tmp_path: Path) -> None:
         payout_network=PayoutNetwork.BEP20,
         should_attach_wallet=True,
     )
-    cb_data = build_callback_data(approval.short_id, approval.nonce, approved=True)
+    cb_data = build_callback_data(approval.short_id, raw_nonce, approved=True)
     fake_client = _FakeTelegramClient(
         [
             {
