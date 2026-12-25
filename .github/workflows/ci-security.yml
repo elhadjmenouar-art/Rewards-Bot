@@ -74,11 +74,17 @@ jobs:
           BASE_URL="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
           curl -fsSL "${BASE_URL}/${TAR_NAME}" -o "${TMP_DIR}/${TAR_NAME}"
           curl -fsSL "${BASE_URL}/${CHECKSUMS_NAME}" -o "${TMP_DIR}/${CHECKSUMS_NAME}"
-          EXPECTED="$(grep -E "  ${TAR_NAME}$" "${TMP_DIR}/${CHECKSUMS_NAME}")"
+          EXPECTED="$(grep -E "[[:space:]]+${TAR_NAME}$" "${TMP_DIR}/${CHECKSUMS_NAME}")"
           test -n "${EXPECTED}"
           (cd "${TMP_DIR}" && printf '%s\n' "${EXPECTED}" | sha256sum -c -)
           tar -xzf "${TMP_DIR}/${TAR_NAME}" -C /usr/local/bin actionlint
-          actionlint -color
+          actionlint -oneline | tee "${TMP_DIR}/actionlint.out" || true
+          if ! actionlint -color; then
+            while IFS= read -r line; do
+              echo "::error::${line}"
+            done < "${TMP_DIR}/actionlint.out"
+            exit 1
+          fi
 
       - name: Zizmor workflow security audit
         run: |

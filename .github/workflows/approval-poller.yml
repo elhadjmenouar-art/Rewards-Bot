@@ -105,7 +105,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add state/state.json drafts/
             git commit -m "chore(state): apply Telegram approval decisions [skip ci]"
-            for attempt in 1 2; do
+            for _ in 1 2; do
               git pull --rebase --autostash origin main
               if git push origin main; then
                 exit 0
