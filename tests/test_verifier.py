@@ -96,3 +96,39 @@ def test_verify_draft_repo_captures_bandit_and_lint_results(tmp_path: Path) -> N
     assert result.tests_passed is True
     assert result.gitleaks_passed is True
     assert any("bandit:" in note for note in result.notes)
+
+
+def test_verify_draft_repo_runs_js_and_ts_checks(tmp_path: Path) -> None:
+    repo_dir = tmp_path / "repo"
+    drafts_dir = tmp_path / "drafts"
+    repo_dir.mkdir()
+    drafts_dir.mkdir()
+    (repo_dir / "index.js").write_text("export const x = 1;\n", encoding="utf-8")
+    (repo_dir / "app.ts").write_text("export const y: number = 2;\n", encoding="utf-8")
+    (repo_dir / "tsconfig.json").write_text("{}\n", encoding="utf-8")
+
+    commands_seen: list[list[str]] = []
+
+    def fake_run_tool(cmd: list[str], cwd: Path, timeout_seconds: int) -> tuple[bool, str]:
+        _ = (cwd, timeout_seconds)
+        commands_seen.append(cmd)
+        return True, ""
+
+    def fake_which(name: str) -> str | None:
+        return f"/usr/bin/{name}" if name in {"node", "tsc"} else None
+
+    with (
+        patch("bounty_bot.prep.verifier.shutil.which", side_effect=fake_which),
+        patch("bounty_bot.prep.verifier._run_tool", side_effect=fake_run_tool),
+        patch("bounty_bot.prep.verifier.scan_with_gitleaks", return_value=(True, "ok")),
+    ):
+        result = verify_draft_repo(
+            repo_dir=repo_dir,
+            changed_files=["index.js", "app.ts"],
+            drafts_dir=drafts_dir,
+        )
+
+    assert result.lint_passed is True
+    assert result.typecheck_passed is True
+    assert ["node", "--check", "index.js"] in commands_seen
+    assert ["/usr/bin/tsc", "--noEmit"] in commands_seen

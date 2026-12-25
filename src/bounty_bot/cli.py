@@ -15,6 +15,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from bounty_bot.ai.context_packer import pack_issue_context
+from bounty_bot.ai.github_models_client import (
+    GitHubModelsClient,
+    GitHubModelsQuotaExhaustedError,
+)
 from bounty_bot.ai.groq_client import GroqQuotaExhaustedError, GroqTriageClient
 from bounty_bot.config import Settings, load_scoring_config, load_sources_config
 from bounty_bot.discovery.filters import FilterEngine
@@ -35,6 +39,14 @@ from bounty_bot.telegram.approvals import (
 from bounty_bot.telegram.client import TelegramAPIError, TelegramClient
 
 logger = logging.getLogger("bounty_bot")
+
+
+def _repo_has_ci_or_tests(repo_dir: Path) -> bool:
+    """Quality Gate: confirm repo has automated tests or CI workflows before drafting."""
+    if any((repo_dir / d).is_dir() for d in ("tests", "test", "__tests__", "spec")):
+        return True
+    wf_dir = repo_dir / ".github" / "workflows"
+    return wf_dir.is_dir() and any(wf_dir.glob("*.y*ml"))
 
 
 def _shallow_clone(repo_full_name: str, dest: Path) -> bool:
@@ -155,6 +167,19 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
             runtime_secrets=runtime_secrets,
         )
 
+    ghm_client: GitHubModelsClient | None = None
+    if (
+        scoring.github_models.enabled
+        and settings.has_github_models_token
+        and settings.github_token is not None
+    ):
+        ghm_client = GitHubModelsClient(
+            settings.github_token.get_secret_value(),
+            scoring.github_models,
+            store,
+            runtime_secrets=runtime_secrets,
+        )
+
     tg_client: TelegramClient | None = None
     if settings.has_telegram and settings.telegram_bot_token is not None:
         tg_client = TelegramClient(settings.telegram_bot_token.get_secret_value())
@@ -163,9 +188,10 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
 
     try:
         for candidate in shortlist:
-            if groq_client is None:
+            if groq_client is None and ghm_client is None:
                 logger.info(
-                    "Skipping AI draft for %s (GROQ_API_KEY not configured)", candidate.issue_key
+                    "Skipping AI draft for %s (neither GROQ_API_KEY nor GITHUB_TOKEN configured)",
+                    candidate.issue_key,
                 )
                 continue
 
@@ -181,6 +207,23 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                     )
                     continue
 
+                source_cfg = sources.sources.get(candidate.source)
+                if (
+                    not candidate.trusted_bot_confirmed
+                    and not (source_cfg and source_cfg.trusted)
+                    and not _repo_has_ci_or_tests(repo_dir)
+                ):
+                    store.upsert_issue(
+                        issue_key=candidate.issue_key,
+                        status=IssueStatus.REJECTED,
+                        updated_at=candidate.updated_at.isoformat(),
+                        source=candidate.source,
+                        reward_usd=candidate.reward_usd,
+                        feasibility_score=candidate.feasibility_score,
+                        reason="missing-ci-or-tests",
+                    )
+                    continue
+
                 context, _ = pack_issue_context(
                     repo_dir,
                     issue_title=candidate.title,
@@ -188,18 +231,29 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                     max_chars=scoring.groq.max_context_chars,
                     runtime_secrets=runtime_secrets,
                 )
-                try:
-                    triage = groq_client.triage_and_draft(candidate, context)
-                except GroqQuotaExhaustedError as exc:
-                    logger.warning("Stopping AI triage early: %s", exc)
-                    break
+                triage = None
+                ai_error: str | None = None
+                if groq_client is not None:
+                    try:
+                        triage = groq_client.triage_and_draft(candidate, context)
+                        if triage is None and groq_client.last_error:
+                            ai_error = f"groq-error:{groq_client.last_error}"
+                    except GroqQuotaExhaustedError as exc:
+                        logger.warning("Groq quota exhausted; trying fallback: %s", exc)
+                        ai_error = "groq-quota-exhausted"
+
+                if triage is None and ghm_client is not None and not ghm_client.unavailable:
+                    logger.info("Falling back to GitHub Models for %s", candidate.issue_key)
+                    try:
+                        triage = ghm_client.triage_and_draft(candidate, context)
+                        if triage is None and ghm_client.last_error:
+                            ai_error = f"{ai_error or 'groq-none'}|{ghm_client.last_error}"
+                    except GitHubModelsQuotaExhaustedError as exc:
+                        logger.warning("GitHub Models quota exhausted: %s", exc)
+                        ai_error = f"{ai_error or 'groq-none'}|ghm-quota-exhausted"
 
                 if triage is None or not triage.worth_pursuing or triage.risk_level == "high":
-                    reason = (
-                        f"groq-error:{groq_client.last_error}"
-                        if triage is None and groq_client.last_error
-                        else "ai-declined-or-high-risk"
-                    )
+                    reason = ai_error if triage is None and ai_error else "ai-declined-or-high-risk"
                     store.upsert_issue(
                         issue_key=candidate.issue_key,
                         status=IssueStatus.REJECTED,
@@ -248,6 +302,7 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                 draft.lint_passed = verification.lint_passed
                 draft.tests_passed = verification.tests_passed
                 draft.bandit_passed = verification.bandit_passed
+                draft.typecheck_passed = verification.typecheck_passed
                 draft.secret_scan_passed = verification.gitleaks_passed
                 if not verification.gitleaks_passed:
                     patch_file.unlink(missing_ok=True)
@@ -336,6 +391,8 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                 logger.warning("Failed to send manual scout summary: %s", exc)
         if tg_client is not None:
             tg_client.close()
+        if ghm_client is not None:
+            ghm_client.close()
         store.state.last_scout_run = datetime.now(UTC).isoformat()
         store.state.last_scout_summary = {
             "raw_total": raw_total,
@@ -410,8 +467,35 @@ def cmd_poll_approvals(settings: Settings) -> int:
     return 0
 
 
+def cmd_submit_approved(settings: Settings) -> int:
+    """Process previously APPROVED items once BOUNTY_GITHUB_PAT and ENABLE_EXTERNAL_PR are set."""
+    store = StateStore(settings.state_path)
+    state = store.load()
+    if not settings.can_submit_external_pr:
+        logger.info("External PR submission disabled; skipping submit-approved.")
+        return 0
+
+    approved = [a for a in state.pending_approvals.values() if a.status == IssueStatus.APPROVED]
+    if not approved:
+        logger.info("No APPROVED items pending submission.")
+        return 0
+
+    changed = False
+    for approval in approved:
+        result = submit_approved_pr(approval=approval, settings=settings)
+        if result.submitted and result.pr_url:
+            store.mark_submitted(approval.short_id, result.pr_url)
+            changed = True
+        elif result.reason != "external-pr-disabled-awaiting-pat":
+            store.mark_failed(approval.short_id, result.reason)
+            changed = True
+    if changed:
+        store.save()
+    return 0
+
+
 def cmd_cleanup(settings: Settings) -> int:
-    """Remove old draft files beyond retention window, preserving active approvals."""
+    """Remove old drafts and prune stale REJECTED records while preserving active approvals."""
     scoring = load_scoring_config(settings.scoring_path)
     store = StateStore(settings.state_path)
     state = store.load()
@@ -434,7 +518,13 @@ def cmd_cleanup(settings: Settings) -> int:
             if mtime < cutoff:
                 file_path.unlink(missing_ok=True)
                 removed += 1
-    logger.info("Removed %d expired draft files.", removed)
+
+    pruned = store.prune_old_rejected(max_age_days=scoring.thresholds.max_issue_age_days + 30)
+    if pruned > 0:
+        store.save()
+    logger.info(
+        "Removed %d expired draft files and pruned %d old rejected records.", removed, pruned
+    )
     return 0
 
 
@@ -462,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="bounty-bot")
     parser.add_argument(
         "command",
-        choices=("scout", "poll-approvals", "cleanup", "status"),
+        choices=("scout", "poll-approvals", "submit-approved", "cleanup", "status"),
         help="Workflow command to execute",
     )
     parser.add_argument(
@@ -477,6 +567,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_scout(settings, send_summary=args.send_summary)
     if args.command == "poll-approvals":
         return cmd_poll_approvals(settings)
+    if args.command == "submit-approved":
+        return cmd_submit_approved(settings)
     if args.command == "cleanup":
         return cmd_cleanup(settings)
     return cmd_status(settings)

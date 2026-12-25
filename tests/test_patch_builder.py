@@ -152,3 +152,60 @@ def test_build_draft_patch_creates_new_file_diff(tmp_path: Path) -> None:
     patch_text = Path(draft.patch_path).read_text(encoding="utf-8")
     assert "--- /dev/null" in patch_text
     assert "+++ b/tests/test_new.py" in patch_text
+
+
+def test_build_draft_patch_compact_search_replace_and_ambiguity_guard(tmp_path: Path) -> None:
+    from bounty_bot.ai.groq_client import SearchReplace
+
+    repo_dir = tmp_path / "repo"
+    drafts_dir = tmp_path / "drafts"
+    _init_git_repo(repo_dir)
+    target = repo_dir / "calc.py"
+    target.write_text("def double(x):\n    return x * 2\n", encoding="utf-8")
+    _git(repo_dir, "add", "calc.py")
+    _git(repo_dir, "commit", "-m", "init")
+
+    triage = TriageDraft(
+        worth_pursuing=True,
+        risk_level="low",
+        summary="إصلاح دالة المضاعفة",
+        proposed_edits=[
+            FileEdit(
+                path="calc.py",
+                action="patch",
+                replacements=[
+                    SearchReplace(search="return x * 2", replace="return int(x) * 2"),
+                ],
+            )
+        ],
+    )
+    draft = build_draft_patch(
+        candidate=_candidate(),
+        triage=triage,
+        repo_dir=repo_dir,
+        drafts_dir=drafts_dir,
+    )
+    assert draft.git_apply_passed is True
+    assert "-    return x * 2" in Path(draft.patch_path).read_text(encoding="utf-8")
+
+    # Reset and confirm ambiguous / missing snippet fails closed.
+    _git(repo_dir, "checkout", "--", "calc.py")
+    bad_triage = TriageDraft(
+        worth_pursuing=True,
+        risk_level="low",
+        summary="اختبار نص مفقود",
+        proposed_edits=[
+            FileEdit(
+                path="calc.py",
+                action="patch",
+                replacements=[SearchReplace(search="does_not_exist", replace="x")],
+            )
+        ],
+    )
+    with pytest.raises(PatchBuildError, match="matched 0 times"):
+        build_draft_patch(
+            candidate=_candidate(),
+            triage=bad_triage,
+            repo_dir=repo_dir,
+            drafts_dir=drafts_dir,
+        )

@@ -2,9 +2,12 @@
 
 thresholds:
   min_repo_stars: 20
+  min_non_bot_repo_stars: 50
   max_issue_age_days: 60
   max_repo_inactive_days: 45
+  max_non_bot_repo_inactive_days: 30
   max_competing_prs: 3
+  max_non_bot_competing_prs: 1
   max_comments: 20
   min_reward_usd: 15
   min_feasibility_score: 65
@@ -29,6 +32,17 @@ groq:
   max_candidates_per_run: 4     # Max top-ranked issues triaged by AI per run
   min_seconds_between_calls: 7  # Keeps pace safely under 10 RPM
   max_context_chars: 12000      # Leaves headroom for prompt + completion under 8K TPM cap
+  temperature: 0.1
+
+# Zero-secret fallback using built-in GITHUB_TOKEN with `models: read` permission.
+github_models:
+  enabled: true
+  endpoint: "https://models.github.ai/inference/chat/completions"
+  model: "openai/gpt-4.1-mini"
+  fallback_model: "openai/gpt-4.1-nano"
+  max_requests_per_day: 80
+  max_requests_per_run: 8
+  max_context_chars: 12000
   temperature: 0.1
 
 # GitHub Actions execution cadence (PUBLIC repo has unlimited standard runner minutes; polite cadence kept).

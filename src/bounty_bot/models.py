@@ -14,12 +14,22 @@ class PayoutNetwork(StrEnum):
     TRC20 = "TRC20"
     BEP20 = "BEP20"
     POLYGON = "POLYGON"
+    SOLANA = "SOLANA"
+    BASE = "BASE"
+    ARBITRUM = "ARBITRUM"
     UNSUPPORTED = "UNSUPPORTED"
     UNKNOWN = "UNKNOWN"
 
 
 SUPPORTED_PAYOUT_NETWORKS: frozenset[PayoutNetwork] = frozenset(
-    {PayoutNetwork.TRC20, PayoutNetwork.BEP20, PayoutNetwork.POLYGON}
+    {
+        PayoutNetwork.TRC20,
+        PayoutNetwork.BEP20,
+        PayoutNetwork.POLYGON,
+        PayoutNetwork.SOLANA,
+        PayoutNetwork.BASE,
+        PayoutNetwork.ARBITRUM,
+    }
 )
 
 
@@ -61,7 +71,9 @@ class BountyCandidate(BaseModel):
     labels: list[str] = Field(default_factory=list)
     language: str | None = None
     reward_usd: float | None = Field(default=None, ge=0)
+    reward_currency: str = "USD"
     source: str
+    author_association: str = ""
     trusted_bot_confirmed: bool = False
     repo_stars: int = Field(default=0, ge=0)
     comments_count: int = Field(default=0, ge=0)
@@ -95,6 +107,8 @@ class DraftPR(BaseModel):
     tests_passed: bool | None = None
     lint_passed: bool | None = None
     bandit_passed: bool | None = None
+    typecheck_passed: bool | None = None
+    git_apply_passed: bool | None = None
     secret_scan_passed: bool = False
     summary: str = ""
     risk_notes: str = ""
@@ -136,7 +150,7 @@ class PendingApproval(BaseModel):
 
 
 class GroqUsage(BaseModel):
-    """Daily Groq free-tier request counter persisted in state.json."""
+    """Daily AI provider request counter persisted in state.json."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -154,6 +168,7 @@ class BotState(BaseModel):
     seen_issues: dict[str, StateRecord] = Field(default_factory=dict)
     pending_approvals: dict[str, PendingApproval] = Field(default_factory=dict)
     groq_usage: GroqUsage = Field(default_factory=GroqUsage)
+    github_models_usage: GroqUsage = Field(default_factory=GroqUsage)
     last_scout_run: str | None = None
     last_poll_run: str | None = None
     last_scout_summary: dict[str, object] | None = None

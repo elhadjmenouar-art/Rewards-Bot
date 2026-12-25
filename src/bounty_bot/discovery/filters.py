@@ -253,8 +253,9 @@ class FilterEngine:
         if not prelim.accepted:
             return prelim
 
-        # Source bot confirmation requirement (prevents fake Algora label spoofing).
+        # Source bot confirmation & maintainer authority requirements (Quality Gates).
         source_cfg = self.sources.sources.get(candidate.source)
+        is_trusted_source = bool(source_cfg and source_cfg.trusted)
         if (
             source_cfg
             and source_cfg.require_bot_confirmation
@@ -262,7 +263,28 @@ class FilterEngine:
         ):
             return FilterDecision(False, "unverified-bounty-bot")
 
-        if candidate.competing_prs_count > self.thresholds.max_competing_prs:
+        if (
+            source_cfg
+            and source_cfg.require_author_association
+            and not candidate.trusted_bot_confirmed
+        ):
+            allowed_assoc = {a.upper() for a in source_cfg.allowed_author_associations}
+            if candidate.author_association.upper() not in allowed_assoc:
+                assoc = candidate.author_association or "NONE"
+                return FilterDecision(False, f"unverified-author-association:{assoc}")
+
+        if not candidate.trusted_bot_confirmed and not is_trusted_source:
+            if candidate.repo_stars < self.thresholds.min_non_bot_repo_stars:
+                return FilterDecision(False, f"low-stars-non-bot:{candidate.repo_stars}")
+            if candidate.repo_pushed_at is not None:
+                inactive_days = ((now or datetime.now(UTC)) - candidate.repo_pushed_at).days
+                if inactive_days > self.thresholds.max_non_bot_repo_inactive_days:
+                    return FilterDecision(False, f"repo-inactive-non-bot:{inactive_days}d")
+            if candidate.competing_prs_count > self.thresholds.max_non_bot_competing_prs:
+                return FilterDecision(
+                    False, f"high-competition-prs:{candidate.competing_prs_count}"
+                )
+        elif candidate.competing_prs_count > self.thresholds.max_competing_prs:
             return FilterDecision(False, f"high-competition-prs:{candidate.competing_prs_count}")
 
         return FilterDecision(True, "passed")

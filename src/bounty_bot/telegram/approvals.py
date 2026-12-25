@@ -59,13 +59,13 @@ def build_approval_keyboard(approval: PendingApproval, raw_nonce: str) -> dict[s
         "inline_keyboard": [
             [
                 {
-                    "text": "موافق - ارفع PR",
+                    "text": "✅ موافق - ارفع PR",
                     "callback_data": build_callback_data(
                         approval.short_id, raw_nonce, approved=True
                     ),
                 },
                 {
-                    "text": "تجاهل",
+                    "text": "❌ تجاهل",
                     "callback_data": build_callback_data(
                         approval.short_id, raw_nonce, approved=False
                     ),
@@ -73,7 +73,7 @@ def build_approval_keyboard(approval: PendingApproval, raw_nonce: str) -> dict[s
             ],
             [
                 {
-                    "text": "فتح الـ Issue",
+                    "text": "🔗 فتح الـ Issue",
                     "url": approval.issue_url,
                 }
             ],
@@ -81,12 +81,32 @@ def build_approval_keyboard(approval: PendingApproval, raw_nonce: str) -> dict[s
     }
 
 
-def _check_mark(value: bool | None) -> str:
+def _check_icon(value: bool | None) -> str:
     if value is True:
-        return "نجح"
+        return "✅"
     if value is False:
-        return "فشل"
-    return "غير متاح"
+        return "❌"
+    return "⚪"
+
+
+def _network_display_label(network_value: str) -> str:
+    labels = {
+        "TRC20": "TRC20",
+        "BEP20": "BEP20",
+        "POLYGON": "Polygon",
+        "SOLANA": "Solana",
+        "BASE": "Base",
+        "ARBITRUM": "Arbitrum",
+    }
+    return labels.get(network_value, network_value)
+
+
+def _trim_summary(text: str, *, max_lines: int = 3, max_chars: int = 280) -> str:
+    clean_lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
+    joined = "\n".join(clean_lines[:max_lines]) if clean_lines else "لا يوجد ملخص إضافي."
+    if len(joined) > max_chars:
+        joined = joined[: max_chars - 1].rstrip() + "…"
+    return joined
 
 
 def classify_task_type_ar(candidate: BountyCandidate, draft: DraftPR) -> str:
@@ -130,48 +150,70 @@ def format_approval_card(
     wallet_preview: str | None,
     external_pr_enabled: bool,
 ) -> str:
-    """Render a concise Arabic summary card without leaking any secret or full wallet."""
+    """Render a scannable Arabic Telegram approval card without leaking any secret/full wallet."""
     payout = candidate.payout
-    if payout and payout.should_attach_wallet:
-        masked = mask_wallet(wallet_preview)
-        payout_line = f"الشبكة: {payout.network.value} (مطابقة دقيقة · {masked})"
-    elif payout and payout.warning:
-        payout_line = f"تنبيه الشبكة: {payout.warning}"
+    currency = candidate.reward_currency or "USD"
+    reward_amount = (
+        f"${candidate.reward_usd:.0f}" if candidate.reward_usd is not None else "غير محدد"
+    )
+    if candidate.reward_usd is not None and currency in {"USDC", "USDT"}:
+        reward_badge = f"{reward_amount} {currency}"
     else:
-        payout_line = "تنبيه الشبكة: لم تُذكر شبكة دفع مؤكدة صراحةً (لن يُرفق أي عنوان محفظة تلقائياً)."
+        reward_badge = reward_amount
+
+    if payout and payout.should_attach_wallet:
+        net_label = _network_display_label(payout.network.value)
+        header_network = f" • {net_label}"
+        masked = mask_wallet(wallet_preview)
+        payout_line = f"💳 المحفظة: {masked} (مطابقة دقيقة • {net_label})"
+    elif payout and payout.warning:
+        header_network = " • شبكة غير مؤكدة"
+        payout_line = f"⚠️ تنبيه الشبكة: {payout.warning}"
+    else:
+        header_network = " • شبكة غير مؤكدة"
+        payout_line = "⚠️ تنبيه الشبكة: لم تُذكر شبكة دفع مؤكدة صراحةً (لن يُرفق أي عنوان محفظة)."
 
     task_type = classify_task_type_ar(candidate, draft)
-    reward_str = f"${candidate.reward_usd:.0f}" if candidate.reward_usd is not None else "غير محدد"
-    files_str = ", ".join(draft.changed_files) if draft.changed_files else "بدون تعديل ملفات بعد"
+    files_count = len(draft.changed_files)
+    summary = _trim_summary(draft.summary)
+
+    checks_parts = [
+        f"Lint {_check_icon(draft.lint_passed)}",
+        f"Bandit {_check_icon(draft.bandit_passed)}",
+        f"Tests {_check_icon(draft.tests_passed)}",
+        f"git apply {_check_icon(draft.git_apply_passed)}",
+    ]
+    if draft.typecheck_passed is not None:
+        checks_parts.append(f"Types {_check_icon(draft.typecheck_passed)}")
+    checks_line = " | ".join(checks_parts)
 
     mode_note = (
-        "الرفع الخارجي مفعّل بعد موافقتك فقط."
+        "🟢 الرفع الخارجي مفعّل بعد موافقتك فقط."
         if external_pr_enabled
         else (
-            "تنبيه: الرفع الخارجي معطّل حالياً حتى إضافة BOUNTY_GITHUB_PAT "
+            "🔒 الرفع الخارجي معطّل حالياً حتى إضافة BOUNTY_GITHUB_PAT "
             "وتفعيل ENABLE_EXTERNAL_PR=true."
         )
     )
 
     lines = [
-        f"فرصة مكافأة جديدة [{candidate.feasibility_score:.0f}/100]",
-        f"المستودع: {candidate.repo_full_name}#{candidate.issue_number}",
-        f"العنوان: {candidate.title}",
-        f"نوع المهمة: {task_type}",
-        f"المكافأة: {reward_str} | المنافسة (PRs): {candidate.competing_prs_count}",
-        payout_line,
+        f"💰 {reward_badge}{header_network}  |  [{candidate.feasibility_score:.0f}/100]",
+        f"📦 {candidate.repo_full_name}#{candidate.issue_number} (★ {candidate.repo_stars})",
+        f"📝 {candidate.title}",
+        f"🔗 {candidate.issue_url}",
         "",
-        f"الملخص: {draft.summary}",
-        f"الملفات: {files_str}",
         (
-            f"الفحص: Lint={_check_mark(draft.lint_passed)} | "
-            f"Bandit={_check_mark(draft.bandit_passed)} | "
-            f"Tests={_check_mark(draft.tests_passed)} | "
-            f"Secrets={_check_mark(draft.secret_scan_passed)}"
+            f"نوع المهمة: {task_type} | المنافسة: {candidate.competing_prs_count} PR | "
+            f"الملفات: {files_count}"
         ),
+        "الملخص:",
+        summary,
+        "",
+        f"الفحص: {checks_line}",
+        payout_line,
     ]
     if draft.risk_notes:
-        lines.append(f"ملاحظات المخاطر: {draft.risk_notes}")
+        lines.append(f"⚠️ ملاحظات المخاطر: {draft.risk_notes}")
     lines.extend(["", mode_note])
     return "\n".join(lines)
 

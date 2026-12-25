@@ -25,6 +25,10 @@ class SourceEntry(BaseModel):
     enabled: bool = True
     trusted: bool = False
     require_bot_confirmation: bool = False
+    require_author_association: bool = False
+    allowed_author_associations: list[str] = Field(
+        default_factory=lambda: ["OWNER", "MEMBER", "COLLABORATOR"]
+    )
     bot_logins: list[str] = Field(default_factory=list)
     queries: list[str] = Field(default_factory=list)
 
@@ -51,9 +55,12 @@ class ThresholdsConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     min_repo_stars: int = Field(ge=0)
+    min_non_bot_repo_stars: int = Field(default=50, ge=0)
     max_issue_age_days: int = Field(gt=0)
     max_repo_inactive_days: int = Field(gt=0)
+    max_non_bot_repo_inactive_days: int = Field(default=30, gt=0)
     max_competing_prs: int = Field(ge=0)
+    max_non_bot_competing_prs: int = Field(default=1, ge=0)
     max_comments: int = Field(ge=0)
     min_reward_usd: float = Field(ge=0)
     min_feasibility_score: float = Field(ge=0, le=100)
@@ -104,8 +111,23 @@ class GroqConfig(BaseModel):
     temperature: float = Field(ge=0.0, le=2.0)
 
 
+class GitHubModelsConfig(BaseModel):
+    """Zero-secret fallback configuration using built-in GITHUB_TOKEN (models: read)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    endpoint: str = "https://models.github.ai/inference/chat/completions"
+    model: str = "openai/gpt-4.1-mini"
+    fallback_model: str = "openai/gpt-4.1-nano"
+    max_requests_per_day: int = Field(default=80, gt=0, le=150)
+    max_requests_per_run: int = Field(default=8, gt=0)
+    max_context_chars: int = Field(default=12000, gt=0)
+    temperature: float = Field(default=0.1, ge=0.0, le=2.0)
+
+
 class ScheduleConfig(BaseModel):
-    """GitHub Actions schedule settings tuned for free private-repo quota."""
+    """GitHub Actions schedule settings."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -122,6 +144,7 @@ class ScoringConfig(BaseModel):
     thresholds: ThresholdsConfig
     weights: WeightsConfig
     groq: GroqConfig
+    github_models: GitHubModelsConfig = Field(default_factory=GitHubModelsConfig)
     schedule: ScheduleConfig
 
 
@@ -150,6 +173,9 @@ class Settings(BaseModel):
     payout_wallet_trc20: SecretStr | None = None
     payout_wallet_bep20: SecretStr | None = None
     payout_wallet_polygon: SecretStr | None = None
+    payout_wallet_solana: SecretStr | None = None
+    payout_wallet_base: SecretStr | None = None
+    payout_wallet_arbitrum: SecretStr | None = None
 
     enable_external_pr: bool = False
     state_path: Path = DEFAULT_STATE_PATH
@@ -170,6 +196,9 @@ class Settings(BaseModel):
             payout_wallet_trc20=_opt_secret("PAYOUT_WALLET_TRC20"),
             payout_wallet_bep20=_opt_secret("PAYOUT_WALLET_BEP20"),
             payout_wallet_polygon=_opt_secret("PAYOUT_WALLET_POLYGON"),
+            payout_wallet_solana=_opt_secret("PAYOUT_WALLET_SOLANA"),
+            payout_wallet_base=_opt_secret("PAYOUT_WALLET_BASE"),
+            payout_wallet_arbitrum=_opt_secret("PAYOUT_WALLET_ARBITRUM"),
             enable_external_pr=_parse_bool("ENABLE_EXTERNAL_PR", default=False),
         )
 
@@ -192,12 +221,20 @@ class Settings(BaseModel):
         """Whether Groq API triage/draft generation is configured."""
         return bool(self.groq_api_key)
 
+    @property
+    def has_github_models_token(self) -> bool:
+        """Whether built-in GITHUB_TOKEN is present for GitHub Models fallback."""
+        return bool(self.github_token)
+
     def wallet_for_network(self, network: PayoutNetwork) -> str | None:
         """Return ONLY the wallet matching the exact network; never cross-fallback."""
         mapping: dict[PayoutNetwork, SecretStr | None] = {
             PayoutNetwork.TRC20: self.payout_wallet_trc20,
             PayoutNetwork.BEP20: self.payout_wallet_bep20,
             PayoutNetwork.POLYGON: self.payout_wallet_polygon,
+            PayoutNetwork.SOLANA: self.payout_wallet_solana,
+            PayoutNetwork.BASE: self.payout_wallet_base,
+            PayoutNetwork.ARBITRUM: self.payout_wallet_arbitrum,
         }
         secret = mapping.get(network)
         if secret is None:
@@ -208,7 +245,14 @@ class Settings(BaseModel):
     def configured_wallets(self) -> dict[PayoutNetwork, str]:
         """Return mapping of configured supported payout wallets."""
         result: dict[PayoutNetwork, str] = {}
-        for network in (PayoutNetwork.TRC20, PayoutNetwork.BEP20, PayoutNetwork.POLYGON):
+        for network in (
+            PayoutNetwork.TRC20,
+            PayoutNetwork.BEP20,
+            PayoutNetwork.POLYGON,
+            PayoutNetwork.SOLANA,
+            PayoutNetwork.BASE,
+            PayoutNetwork.ARBITRUM,
+        ):
             value = self.wallet_for_network(network)
             if value:
                 result[network] = value
@@ -224,6 +268,9 @@ class Settings(BaseModel):
             "PAYOUT_WALLET_TRC20": self.payout_wallet_trc20,
             "PAYOUT_WALLET_BEP20": self.payout_wallet_bep20,
             "PAYOUT_WALLET_POLYGON": self.payout_wallet_polygon,
+            "PAYOUT_WALLET_SOLANA": self.payout_wallet_solana,
+            "PAYOUT_WALLET_BASE": self.payout_wallet_base,
+            "PAYOUT_WALLET_ARBITRUM": self.payout_wallet_arbitrum,
         }
         return {
             name: secret.get_secret_value()

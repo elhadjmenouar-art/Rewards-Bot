@@ -129,6 +129,23 @@ def verify_patch_applies(patch_text: str, repo_dir: Path) -> tuple[bool, str]:
         patch_path.unlink(missing_ok=True)
 
 
+def _apply_replacements(old_text: str, edit: FileEdit, *, use_crlf: bool) -> str:
+    """Apply exact single-occurrence search/replace blocks cleanly (fail-closed if ambiguous)."""
+    updated = old_text
+    for idx, block in enumerate(edit.replacements, start=1):
+        search_norm = _match_eol(block.search, use_crlf=use_crlf)
+        replace_norm = _match_eol(block.replace, use_crlf=use_crlf)
+        matches = updated.count(search_norm)
+        if matches != 1:
+            msg = (
+                f"Search/replace block #{idx} in {edit.path!r} matched {matches} times "
+                "(expected exactly 1)"
+            )
+            raise PatchBuildError(msg)
+        updated = updated.replace(search_norm, replace_norm, 1)
+    return updated
+
+
 def build_draft_patch(
     *,
     candidate: BountyCandidate,
@@ -161,14 +178,24 @@ def build_draft_patch(
                 msg = f"Refusing to overwrite existing file with action='create': {edit.path!r}"
                 raise PatchBuildError(msg)
             old_text = target_path.read_bytes().decode("utf-8", errors="replace")
-        elif edit.action == "modify":
+        elif edit.action in {"modify", "patch"}:
             msg = f"Cannot modify missing file: {edit.path!r}"
             raise PatchBuildError(msg)
         else:
             is_new = True
 
         use_crlf = "\r\n" in old_text
-        normalized_content = _match_eol(edit.content, use_crlf=use_crlf)
+        if edit.replacements:
+            if is_new:
+                msg = f"Cannot apply search/replace blocks to new file: {edit.path!r}"
+                raise PatchBuildError(msg)
+            normalized_content = _apply_replacements(old_text, edit, use_crlf=use_crlf)
+        elif edit.action == "patch":
+            msg = f"action='patch' requires non-empty replacements for {edit.path!r}"
+            raise PatchBuildError(msg)
+        else:
+            normalized_content = _match_eol(edit.content, use_crlf=use_crlf)
+
         assert_safe_for_output(
             normalized_content,
             runtime_secrets=runtime_secrets,
@@ -182,11 +209,13 @@ def build_draft_patch(
             pending_writes.append((target_path, normalized_content))
 
     unified_diff = "".join(diff_chunks)
+    git_apply_passed: bool | None = None
     if unified_diff:
         applies_ok, apply_msg = verify_patch_applies(unified_diff, repo_dir)
         if not applies_ok:
             msg = f"Generated patch failed git apply --check: {apply_msg}"
             raise PatchBuildError(msg)
+        git_apply_passed = True if apply_msg == "ok" else None
 
     # Apply verified edits inside the isolated temporary repo copy so verifier can check them.
     for target_path, content in pending_writes:
@@ -218,6 +247,7 @@ def build_draft_patch(
         pr_body=pr_body,
         changed_files=changed_files,
         patch_path=str(patch_file),
+        git_apply_passed=git_apply_passed,
         secret_scan_passed=True,
         summary=triage.summary,
         risk_notes=triage.risk_notes,

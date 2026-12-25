@@ -313,3 +313,48 @@ def test_blocked_keywords_uses_word_boundaries() -> None:
 
     safe_task = _make_candidate(body="Handle abc++ counter edge case in Python. Reward: $100")
     assert engine.evaluate_preliminary(safe_task).accepted is True
+
+
+def test_quality_gates_enforce_author_association_stars_and_proposal_block() -> None:
+    engine = _engine()
+    proposal = _make_candidate(
+        source="crypto_stablecoin_bounties",
+        title="[Bounty Proposal] Add feature",
+        trusted_bot_confirmed=False,
+        author_association="OWNER",
+    )
+    assert engine.evaluate_preliminary(proposal).reason == "blocked-title-pattern"
+
+    outsider = _make_candidate(
+        source="crypto_stablecoin_bounties",
+        trusted_bot_confirmed=False,
+        author_association="NONE",
+        repo_stars=200,
+    )
+    assert engine.evaluate(outsider).reason == "unverified-author-association:NONE"
+
+    low_stars_non_bot = _make_candidate(
+        source="crypto_stablecoin_bounties",
+        trusted_bot_confirmed=False,
+        author_association="OWNER",
+        repo_stars=35,
+    )
+    assert engine.evaluate(low_stars_non_bot).reason == "low-stars-non-bot:35"
+
+    competed_non_bot = _make_candidate(
+        source="crypto_stablecoin_bounties",
+        trusted_bot_confirmed=False,
+        author_association="MEMBER",
+        repo_stars=120,
+        competing_prs_count=2,
+    )
+    assert engine.evaluate(competed_non_bot).reason == "high-competition-prs:2"
+
+    clean_non_bot = _make_candidate(
+        source="crypto_stablecoin_bounties",
+        trusted_bot_confirmed=False,
+        author_association="COLLABORATOR",
+        repo_stars=120,
+        competing_prs_count=1,
+    )
+    assert engine.evaluate(clean_non_bot).accepted is True

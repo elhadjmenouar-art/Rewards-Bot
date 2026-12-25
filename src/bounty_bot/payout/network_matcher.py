@@ -1,4 +1,4 @@
-"""Deterministic payout network matcher isolating TRC20, BEP20, and POLYGON."""
+"""Deterministic payout network matcher isolating TRC20, BEP20, POLYGON, SOLANA, BASE, ARBITRUM."""
 
 from __future__ import annotations
 
@@ -25,15 +25,28 @@ _SUPPORTED_PATTERNS: dict[PayoutNetwork, tuple[re.Pattern[str], ...]] = {
         re.compile(r"\busd[ct][-_\s/]?polygon\b", re.IGNORECASE),
         re.compile(r"\bpol\s+(network|chain)\b", re.IGNORECASE),
     ),
+    PayoutNetwork.SOLANA: (
+        re.compile(r"\bsolana\b", re.IGNORECASE),
+        re.compile(r"\bspl[-_\s]?token\b", re.IGNORECASE),
+        re.compile(r"\bsol\s+(wallet|network|chain|address)\b", re.IGNORECASE),
+        re.compile(r"\busd[ct][-_\s/]?sol(?:ana)?\b", re.IGNORECASE),
+    ),
+    PayoutNetwork.BASE: (
+        re.compile(r"\bbase\s+(chain|network|mainnet|usdc|usdt|wallet|address)\b", re.IGNORECASE),
+        re.compile(r"\bon\s+base\b", re.IGNORECASE),
+        re.compile(r"\busd[ct][-_\s/]?base\b", re.IGNORECASE),
+    ),
+    PayoutNetwork.ARBITRUM: (
+        re.compile(r"\barbitrum(?:\s+one)?\b", re.IGNORECASE),
+        re.compile(r"\barb\s+(network|chain|usdc|usdt)\b", re.IGNORECASE),
+        re.compile(r"\busd[ct][-_\s/]?arb(?:itrum)?\b", re.IGNORECASE),
+    ),
 }
 
-# Unsupported rails / networks that must NEVER receive a TRC20/BEP20/POLYGON address.
+# Unsupported rails / networks that must NEVER receive a saved wallet address.
 _UNSUPPORTED_PATTERNS: dict[str, re.Pattern[str]] = {
     "ERC20/Ethereum": re.compile(r"\b(erc[-_\s]?20|ethereum\s+mainnet|eth\s+mainnet)\b", re.I),
-    "Solana": re.compile(r"\b(solana|spl[-_\s]?token|sol\s+wallet)\b", re.I),
-    "Arbitrum": re.compile(r"\barbitrum\b", re.I),
     "Optimism": re.compile(r"\boptimism\b", re.I),
-    "Base": re.compile(r"\bbase\s+(chain|network|mainnet|usdc)\b", re.I),
     "Bitcoin": re.compile(r"\b(bitcoin|btc\s+(wallet|address|lightning))\b", re.I),
     "Stripe/Fiat": re.compile(
         r"\b(stripe|paypal|transferwise|bank\s+transfer|wire\s+transfer)\b"
@@ -42,6 +55,25 @@ _UNSUPPORTED_PATTERNS: dict[str, re.Pattern[str]] = {
         re.I,
     ),
 }
+
+_CURRENCY_USDC_RE = re.compile(r"\busdc\b", re.IGNORECASE)
+_CURRENCY_USDT_RE = re.compile(r"\busdt\b", re.IGNORECASE)
+
+
+def detect_reward_currency(
+    title: str,
+    body: str,
+    labels: list[str] | None = None,
+) -> str:
+    """Detect whether the reward is denominated in USDC, USDT, or generic USD."""
+    combined = "\n".join([title, " ".join(labels or ()), body])
+    has_usdc = bool(_CURRENCY_USDC_RE.search(combined))
+    has_usdt = bool(_CURRENCY_USDT_RE.search(combined))
+    if has_usdc and not has_usdt:
+        return "USDC"
+    if has_usdt and not has_usdc:
+        return "USDT"
+    return "USD"
 
 
 def detect_payout_network(
@@ -99,9 +131,9 @@ def detect_payout_network(
             confidence="unsupported",
             conflicting_networks=tuple(sorted(matched_unsupported)),
             warning=(
-                "تم رصد شبكة أو وسيلة دفع غير مدعومة في Binance "
+                "تم رصد شبكة أو وسيلة دفع غير مدعومة حالياً في Binance "
                 f"({', '.join(sorted(matched_unsupported))}). "
-                "لن تُرفق محافظ TRC20 أو BEP20 أو POLYGON."
+                "لن تُرفق أي محفظة (TRC20/BEP20/POLYGON/SOLANA/BASE/ARBITRUM)."
             ),
             should_attach_wallet=False,
         )

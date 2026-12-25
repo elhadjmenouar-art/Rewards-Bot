@@ -24,6 +24,9 @@ jobs:
       PAYOUT_WALLET_TRC20: ${{ secrets.PAYOUT_WALLET_TRC20 }}
       PAYOUT_WALLET_BEP20: ${{ secrets.PAYOUT_WALLET_BEP20 }}
       PAYOUT_WALLET_POLYGON: ${{ secrets.PAYOUT_WALLET_POLYGON }}
+      PAYOUT_WALLET_SOLANA: ${{ secrets.PAYOUT_WALLET_SOLANA }}
+      PAYOUT_WALLET_BASE: ${{ secrets.PAYOUT_WALLET_BASE }}
+      PAYOUT_WALLET_ARBITRUM: ${{ secrets.PAYOUT_WALLET_ARBITRUM }}
       # Optional: keep external PR submission disabled until BOUNTY_GITHUB_PAT is added
       # AND you intentionally change ENABLE_EXTERNAL_PR to "true".
       BOUNTY_GITHUB_PAT: ${{ secrets.BOUNTY_GITHUB_PAT }}

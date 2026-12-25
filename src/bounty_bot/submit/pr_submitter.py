@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,6 +31,20 @@ class SubmissionResult:
 def _parse_issue_key(issue_key: str) -> tuple[str, int]:
     repo_full_name, num_str = issue_key.rsplit("#", 1)
     return repo_full_name, int(num_str)
+
+
+def _wait_for_fork_ready(gh: Github, fork_full_name: str, *, timeout_seconds: int = 20) -> bool:
+    """Poll briefly until GitHub finishes asynchronous fork creation."""
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            fork_repo = gh.get_repo(fork_full_name)
+            if fork_repo.default_branch:
+                return True
+        except GithubException:
+            pass
+        time.sleep(2)
+    return False
 
 
 def _load_draft(approval: PendingApproval) -> DraftPR:
@@ -102,7 +117,7 @@ def submit_approved_pr(
     except (OSError, ValueError) as exc:
         return SubmissionResult(False, f"draft-load-error:{exc}")
 
-    patch_text = Path(draft.patch_path).read_text(encoding="utf-8")
+    patch_text = Path(draft.patch_path).read_bytes().decode("utf-8")
     if not patch_text.strip():
         return SubmissionResult(False, "empty-patch")
 
@@ -140,12 +155,17 @@ def submit_approved_pr(
     try:
         upstream = gh.get_repo(repo_full_name)
         issue = upstream.get_issue(issue_number)
+        if issue.pull_request is not None:
+            return SubmissionResult(False, "issue-is-pull-request")
         if issue.state != "open":
             return SubmissionResult(False, "issue-no-longer-open")
         if issue.assignees:
             return SubmissionResult(False, "issue-now-assigned")
 
         fork = gh.get_user().create_fork(upstream)
+        if not _wait_for_fork_ready(gh, fork.full_name, timeout_seconds=20):
+            return SubmissionResult(False, "fork-not-ready")
+
         base_branch = upstream.default_branch
         branch_name = draft.branch_name
 
@@ -155,7 +175,6 @@ def submit_approved_pr(
                 "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                 "HOME": tmp_dir,
                 "GIT_TERMINAL_PROMPT": "0",
-                "GH_TOKEN": pat,
             }
             clone_url = f"https://github.com/{repo_full_name}.git"
             _run_git(
@@ -166,7 +185,7 @@ def submit_approved_pr(
             _run_git(["checkout", "-b", branch_name], repo_dir, git_env)
 
             patch_file = Path(tmp_dir) / "fix.patch"
-            patch_file.write_text(patch_text, encoding="utf-8")
+            patch_file.write_text(patch_text, encoding="utf-8", newline="")
             _run_git(["apply", "--check", str(patch_file)], repo_dir, git_env)
             _run_git(["apply", str(patch_file)], repo_dir, git_env)
 
@@ -185,7 +204,7 @@ def submit_approved_pr(
                     "-c",
                     f"http.https://github.com/.extraheader=AUTHORIZATION: basic {basic}",
                     "push",
-                    "-f",
+                    "-u",
                     "fork",
                     f"HEAD:{branch_name}",
                 ],

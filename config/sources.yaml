@@ -38,8 +38,28 @@ sources:
   official_repo_bounty:
     enabled: true
     trusted: false  # Requires explicit reward marker + healthy repo signals
+    require_author_association: true
+    allowed_author_associations:
+      - "OWNER"
+      - "MEMBER"
+      - "COLLABORATOR"
     queries:
-      - 'is:issue is:open no:assignee label:"bounty" "reward" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
+      - 'is:issue is:open no:assignee label:"bounty" "reward" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty" -proposal -translation -i18n -localization'
+
+  crypto_stablecoin_bounties:
+    enabled: true
+    trusted: false
+    require_author_association: true
+    allowed_author_associations:
+      - "OWNER"
+      - "MEMBER"
+      - "COLLABORATOR"
+    bot_logins:
+      - "algora-pbc[bot]"
+      - "opire-bot[bot]"
+    queries:
+      - 'is:issue is:open no:assignee label:"bounty" ("USDC" OR "USDT") -proposal -translation -i18n -localization -in:title "Bounty Proposal" archived:false'
+      - 'is:issue is:open no:assignee ("/bounty" OR "bounty:") ("polygon" OR "bep20" OR "trc20" OR "solana" OR "base" OR "arbitrum") -proposal -translation -i18n -localization archived:false'
 
   polar:
     enabled: false  # Opt-in only
@@ -61,6 +81,7 @@ blocked_repo_patterns:
 # Exact title patterns indicative of reposted digests or automated bait.
 blocked_title_patterns:
   - "(?i)\\bbounty\\s+digest\\b"
+  - "(?i)\\bbounty\\s+proposal\\b"
   - "(?i)^[\\w.-]+/[\\w.-]+#\\d+"
   - "(?i)\\bautonomous\\s+agents?\\s+only\\b"
 

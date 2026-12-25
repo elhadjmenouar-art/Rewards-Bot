@@ -18,7 +18,7 @@ from bounty_bot.discovery.filters import (
     strip_opire_boilerplate,
 )
 from bounty_bot.models import BountyCandidate
-from bounty_bot.payout.network_matcher import detect_payout_network
+from bounty_bot.payout.network_matcher import detect_payout_network, detect_reward_currency
 
 logger = logging.getLogger(__name__)
 
@@ -148,8 +148,11 @@ class GitHubScout:
             labels = [lbl.name for lbl in issue.labels]
             body = issue.body or ""
             title = issue.title or ""
+            clean_body = strip_opire_boilerplate(body)
             reward_usd = extract_reward_usd(title, body, labels)
-            payout = detect_payout_network(title, strip_opire_boilerplate(body), labels)
+            reward_currency = detect_reward_currency(title, clean_body, labels)
+            payout = detect_payout_network(title, clean_body, labels)
+            author_assoc = str(getattr(issue, "author_association", "") or "").upper()
             candidate = BountyCandidate(
                 repo_full_name=repo.full_name,
                 issue_number=issue.number,
@@ -159,7 +162,9 @@ class GitHubScout:
                 labels=labels,
                 language=repo.language,
                 reward_usd=reward_usd,
+                reward_currency=reward_currency,
                 source=source_name,
+                author_association=author_assoc,
                 trusted_bot_confirmed=False,
                 repo_stars=repo.stargazers_count,
                 comments_count=issue.comments,

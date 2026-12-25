@@ -72,8 +72,8 @@ def test_keyboard_contains_exact_arabic_approval_buttons(tmp_path: Path) -> None
     )
     markup = build_approval_keyboard(approval, raw_nonce)
     row = markup["inline_keyboard"][0]
-    assert row[0]["text"] == "موافق - ارفع PR"
-    assert row[1]["text"] == "تجاهل"
+    assert "موافق - ارفع PR" in row[0]["text"]
+    assert "تجاهل" in row[1]["text"]
 
 
 def test_process_updates_blocks_unauthorized_sender(tmp_path: Path) -> None:
@@ -120,15 +120,17 @@ def test_format_card_masks_wallet_and_warns_when_disabled() -> None:
         issue_number=7,
         issue_url="https://github.com/org/repo/issues/7",
         title="Fix docs",
-        reward_usd=50.0,
+        reward_usd=150.0,
+        reward_currency="USDC",
+        repo_stars=240,
         source="opire",
         created_at=now,
         updated_at=now,
-        feasibility_score=82.0,
+        feasibility_score=88.0,
         payout=PayoutDetection(
-            network=PayoutNetwork.TRC20,
+            network=PayoutNetwork.BASE,
             confidence="exact",
-            matched_signals=("TRC20",),
+            matched_signals=("BASE",),
             should_attach_wallet=True,
         ),
     )
@@ -140,7 +142,9 @@ def test_format_card_masks_wallet_and_warns_when_disabled() -> None:
         changed_files=["README.md"],
         patch_path="drafts/org_repo_7.patch",
         lint_passed=True,
+        bandit_passed=True,
         tests_passed=None,
+        git_apply_passed=True,
         secret_scan_passed=True,
         summary="Fix typo in README",
     )
@@ -152,6 +156,10 @@ def test_format_card_masks_wallet_and_warns_when_disabled() -> None:
         external_pr_enabled=False,
     )
     assert full_wallet not in card
+    assert "💰 $150 USDC • Base" in card
+    assert "📦 org/repo#7 (★ 240)" in card
+    assert "https://github.com/org/repo/issues/7" in card
+    assert "Lint ✅ | Bandit ✅ | Tests ⚪ | git apply ✅" in card
     assert "T9yD...uWwb" in card
     assert "معطّل" in card
 
@@ -211,6 +219,7 @@ def test_classify_task_type_ar_and_unknown_network_warning() -> None:
         lint_passed=True,
         bandit_passed=True,
         tests_passed=True,
+        git_apply_passed=True,
         secret_scan_passed=True,
         summary="إصلاح انهيار المحلل عند القيم الفارغة في src/parser.py",
         risk_notes="تعديل محدود ومغطى بالاختبارات.",
@@ -232,7 +241,7 @@ def test_classify_task_type_ar_and_unknown_network_warning() -> None:
         external_pr_enabled=False,
     )
     assert "نوع المهمة: إصلاح كود" in card
-    assert "Bandit=نجح" in card
+    assert "Lint ✅ | Bandit ✅ | Tests ✅ | git apply ✅" in card
     assert "تنبيه الشبكة:" in card
     assert "لم تُذكر شبكة دفع مؤكدة" in card
     assert "إصلاح انهيار المحلل" in card

@@ -1,4 +1,4 @@
-"""Sandboxed verification (ruff, bandit, pytest, gitleaks) with scrubbed environment."""
+"""Sandboxed verification (ruff, bandit, ty, node, tsc, pytest, gitleaks) with scrubbed env."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ class VerificationResult:
     tests_passed: bool | None
     bandit_passed: bool | None
     gitleaks_passed: bool
+    typecheck_passed: bool | None = None
     notes: tuple[str, ...] = ()
 
 
@@ -55,6 +56,13 @@ def _run_tool(cmd: list[str], cwd: Path, timeout_seconds: int) -> tuple[bool, st
         return False, str(exc)
 
 
+def _find_tsc(repo_dir: Path) -> str | None:
+    local_tsc = repo_dir / "node_modules" / ".bin" / "tsc"
+    if local_tsc.exists():
+        return str(local_tsc)
+    return shutil.which("tsc")
+
+
 def verify_draft_repo(
     *,
     repo_dir: Path,
@@ -64,9 +72,13 @@ def verify_draft_repo(
     gitleaks_config: Path | None = None,
     timeout_seconds: int = 180,
 ) -> VerificationResult:
-    """Run static checks and unit tests without exposing any runtime secrets."""
+    """Run static checks, type checks, and unit tests without exposing any runtime secrets."""
     notes: list[str] = []
     py_files = [f for f in changed_files if f.endswith(".py") and (repo_dir / f).exists()]
+    js_files = [
+        f for f in changed_files if f.endswith((".js", ".mjs", ".cjs")) and (repo_dir / f).exists()
+    ]
+    ts_files = [f for f in changed_files if f.endswith((".ts", ".tsx")) and (repo_dir / f).exists()]
 
     lint_passed: bool | None = None
     if py_files and shutil.which("ruff"):
@@ -75,6 +87,14 @@ def verify_draft_repo(
         )
         if not lint_passed:
             notes.append(f"ruff: {msg}")
+    elif js_files and shutil.which("node"):
+        js_ok = True
+        for js_file in js_files:
+            ok, msg = _run_tool(["node", "--check", js_file], repo_dir, min(30, timeout_seconds))
+            if not ok:
+                js_ok = False
+                notes.append(f"node --check {js_file}: {msg}")
+        lint_passed = js_ok
 
     bandit_passed: bool | None = None
     if py_files and shutil.which("bandit"):
@@ -85,6 +105,22 @@ def verify_draft_repo(
         )
         if not bandit_passed:
             notes.append(f"bandit: {msg}")
+
+    typecheck_passed: bool | None = None
+    if py_files and shutil.which("ty"):
+        typecheck_passed, msg = _run_tool(
+            ["ty", "check", *py_files], repo_dir, min(60, timeout_seconds)
+        )
+        if not typecheck_passed:
+            notes.append(f"ty: {msg}")
+    elif ts_files and (repo_dir / "tsconfig.json").exists():
+        tsc_bin = _find_tsc(repo_dir)
+        if tsc_bin:
+            typecheck_passed, msg = _run_tool(
+                [tsc_bin, "--noEmit"], repo_dir, min(90, timeout_seconds)
+            )
+            if not typecheck_passed:
+                notes.append(f"tsc: {msg}")
 
     tests_passed: bool | None = None
     has_tests = (repo_dir / "tests").is_dir()
@@ -113,5 +149,6 @@ def verify_draft_repo(
         tests_passed=tests_passed,
         bandit_passed=bandit_passed,
         gitleaks_passed=gitleaks_passed,
+        typecheck_passed=typecheck_passed,
         notes=tuple(notes),
     )

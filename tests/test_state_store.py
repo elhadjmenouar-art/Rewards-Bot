@@ -174,3 +174,47 @@ def test_rollback_pending_approval_allows_retry_and_blocks_finalized(tmp_path: P
     )
     with pytest.raises(StateTransitionError, match="Cannot rollback"):
         store.rollback_pending_approval(approval2.short_id)
+
+
+def test_prune_old_rejected_and_github_models_usage(tmp_path: Path) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    store = StateStore(tmp_path / "state.json")
+    store.load()
+    now = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)
+    old_iso = (now - timedelta(days=120)).isoformat()
+    recent_iso = (now - timedelta(days=5)).isoformat()
+
+    store.upsert_issue(issue_key="org/old#1", status=IssueStatus.REJECTED, updated_at=old_iso)
+    store.state.seen_issues["org/old#1"].last_checked_at = old_iso
+
+    store.upsert_issue(issue_key="org/new#2", status=IssueStatus.REJECTED, updated_at=recent_iso)
+    store.state.seen_issues["org/new#2"].last_checked_at = recent_iso
+
+    approval, raw_nonce = store.register_pending_approval(
+        issue_key="org/keep#3",
+        issue_url="https://github.com/org/keep/issues/3",
+        draft_path="drafts/keep.patch",
+        updated_at=old_iso,
+        payout_network=PayoutNetwork.BASE,
+        should_attach_wallet=True,
+    )
+    store.record_human_decision(
+        short_id=approval.short_id,
+        nonce=raw_nonce,
+        approved=False,
+        from_chat_id="123456",
+        expected_chat_id="123456",
+    )
+    store.state.seen_issues["org/keep#3"].last_checked_at = old_iso
+
+    pruned = store.prune_old_rejected(max_age_days=90, now=now)
+    assert pruned == 1
+    assert "org/old#1" not in store.state.seen_issues
+    assert "org/new#2" in store.state.seen_issues
+    assert "org/keep#3" in store.state.seen_issues
+
+    assert store.can_use_github_models(2) is True
+    store.record_github_models_request(2)
+    assert store.can_use_github_models(2) is False
+    assert store.remaining_github_models_requests(2) == 0

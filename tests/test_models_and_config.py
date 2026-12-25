@@ -22,9 +22,12 @@ def test_real_config_files_load_cleanly() -> None:
 
     assert sources.languages == ["Python", "TypeScript", "JavaScript", "Markdown"]
     assert sources.sources["opire"].enabled is True
+    assert sources.sources["crypto_stablecoin_bounties"].enabled is True
+    assert sources.sources["crypto_stablecoin_bounties"].require_author_association is True
     assert sources.sources["polar"].enabled is False
     assert scoring.schedule.approval_poll_interval_minutes == 60
     assert scoring.groq.max_requests_per_day <= 100
+    assert scoring.github_models.enabled is True
 
 
 def test_weights_must_sum_to_100() -> None:
@@ -63,12 +66,21 @@ def test_external_pr_enabled_only_with_pat_and_flag(monkeypatch: pytest.MonkeyPa
 
 def test_wallet_for_network_never_cross_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PAYOUT_WALLET_TRC20", "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb")
+    monkeypatch.setenv("PAYOUT_WALLET_SOLANA", "So11111111111111111111111111111111111111112")
     monkeypatch.delenv("PAYOUT_WALLET_BEP20", raising=False)
     monkeypatch.delenv("PAYOUT_WALLET_POLYGON", raising=False)
+    monkeypatch.delenv("PAYOUT_WALLET_BASE", raising=False)
+    monkeypatch.delenv("PAYOUT_WALLET_ARBITRUM", raising=False)
 
     settings = Settings.from_env()
     assert settings.wallet_for_network(PayoutNetwork.TRC20) == "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb"
+    assert (
+        settings.wallet_for_network(PayoutNetwork.SOLANA)
+        == "So11111111111111111111111111111111111111112"
+    )
     assert settings.wallet_for_network(PayoutNetwork.BEP20) is None
     assert settings.wallet_for_network(PayoutNetwork.POLYGON) is None
+    assert settings.wallet_for_network(PayoutNetwork.BASE) is None
+    assert settings.wallet_for_network(PayoutNetwork.ARBITRUM) is None
     assert settings.wallet_for_network(PayoutNetwork.UNSUPPORTED) is None
     assert settings.wallet_for_network(PayoutNetwork.UNKNOWN) is None

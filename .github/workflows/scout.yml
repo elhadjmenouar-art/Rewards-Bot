@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      models: read
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -25,7 +26,10 @@ jobs:
       PAYOUT_WALLET_TRC20: ${{ secrets.PAYOUT_WALLET_TRC20 }}
       PAYOUT_WALLET_BEP20: ${{ secrets.PAYOUT_WALLET_BEP20 }}
       PAYOUT_WALLET_POLYGON: ${{ secrets.PAYOUT_WALLET_POLYGON }}
-      # Read-only discovery uses built-in GITHUB_TOKEN only; NO external PR submission here.
+      PAYOUT_WALLET_SOLANA: ${{ secrets.PAYOUT_WALLET_SOLANA }}
+      PAYOUT_WALLET_BASE: ${{ secrets.PAYOUT_WALLET_BASE }}
+      PAYOUT_WALLET_ARBITRUM: ${{ secrets.PAYOUT_WALLET_ARBITRUM }}
+      # Read-only discovery + GitHub Models fallback use built-in GITHUB_TOKEN only; NO external PR submission here.
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       ENABLE_EXTERNAL_PR: "false"
 

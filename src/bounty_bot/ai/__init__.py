@@ -1,17 +1,29 @@
-"""AI context packing and quota-guarded Groq client."""
+"""AI context packing, Groq client, and GitHub Models fallback provider."""
 
-from bounty_bot.ai.context_packer import pack_issue_context
+from bounty_bot.ai.context_packer import build_repo_map, extract_file_symbols, pack_issue_context
+from bounty_bot.ai.github_models_client import (
+    GitHubModelsClient,
+    GitHubModelsQuotaExhaustedError,
+)
 from bounty_bot.ai.groq_client import (
     FileEdit,
     GroqQuotaExhaustedError,
     GroqTriageClient,
+    SearchReplace,
     TriageDraft,
+    extract_json_object,
 )
 
 __all__ = [
     "FileEdit",
+    "GitHubModelsClient",
+    "GitHubModelsQuotaExhaustedError",
     "GroqQuotaExhaustedError",
     "GroqTriageClient",
+    "SearchReplace",
     "TriageDraft",
+    "build_repo_map",
+    "extract_file_symbols",
+    "extract_json_object",
     "pack_issue_context",
 ]

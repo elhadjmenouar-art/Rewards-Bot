@@ -39,3 +39,26 @@ def test_validate_edit_path_blocks_traversal_and_workflows() -> None:
     for bad in ("../etc/passwd", "/abs/path.py", ".git/config", ".github/workflows/ci.yml"):
         with pytest.raises(PatchBuildError):
             validate_edit_path(bad)
+
+
+def test_build_repo_map_extracts_python_and_ts_symbols(tmp_path: Path) -> None:
+    from bounty_bot.ai.context_packer import build_repo_map
+
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "math_utils.py").write_text(
+        "class Calc:\n    def add(self, a: int, b: int) -> int:\n        return a + b\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "src" / "helper.ts").write_text(
+        "export function formatAmount(v: number): string { return String(v); }\n",
+        encoding="utf-8",
+    )
+    (tmp_path / ".env").write_text("SECRET=abc\n", encoding="utf-8")
+
+    repo_map = build_repo_map(tmp_path, max_chars=1000)
+    assert "src/math_utils.py" in repo_map
+    assert "Calc" in repo_map
+    assert "add" in repo_map
+    assert "src/helper.ts" in repo_map
+    assert "formatAmount" in repo_map
+    assert ".env" not in repo_map
