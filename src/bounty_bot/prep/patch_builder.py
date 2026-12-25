@@ -58,16 +58,15 @@ def validate_edit_path(raw_path: str) -> PurePosixPath:
     return rel
 
 
-def _normalize_lf(text: str) -> str:
-    return text.replace("\r\n", "\n").replace("\r", "\n")
+def _match_eol(text: str, *, use_crlf: bool) -> str:
+    lf = text.replace("\r\n", "\n").replace("\r", "\n")
+    return lf.replace("\n", "\r\n") if use_crlf else lf
 
 
 def _format_unified_diff(old_text: str, new_text: str, rel_posix: str, *, is_new: bool) -> str:
-    """Generate a strict git-apply-compatible unified diff handling missing trailing newlines."""
-    old_norm = _normalize_lf(old_text)
-    new_norm = _normalize_lf(new_text)
-    old_lines = old_norm.splitlines(keepends=True)
-    new_lines = new_norm.splitlines(keepends=True)
+    """Generate a strict git-apply-compatible unified diff preserving EOL and trailing newlines."""
+    old_lines = old_text.splitlines(keepends=True)
+    new_lines = new_text.splitlines(keepends=True)
     fromfile = "/dev/null" if is_new else f"a/{rel_posix}"
     tofile = f"b/{rel_posix}"
 
@@ -101,7 +100,7 @@ def verify_patch_applies(patch_text: str, repo_dir: Path) -> tuple[bool, str]:
         return True, "git-check-skipped"
 
     with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".patch", encoding="utf-8", delete=False
+        mode="w", suffix=".patch", encoding="utf-8", newline="", delete=False
     ) as tf:
         tf.write(patch_text)
         patch_path = Path(tf.name)
@@ -161,14 +160,15 @@ def build_draft_patch(
             if edit.action == "create":
                 msg = f"Refusing to overwrite existing file with action='create': {edit.path!r}"
                 raise PatchBuildError(msg)
-            old_text = target_path.read_text(encoding="utf-8", errors="replace")
+            old_text = target_path.read_bytes().decode("utf-8", errors="replace")
         elif edit.action == "modify":
             msg = f"Cannot modify missing file: {edit.path!r}"
             raise PatchBuildError(msg)
         else:
             is_new = True
 
-        normalized_content = _normalize_lf(edit.content)
+        use_crlf = "\r\n" in old_text
+        normalized_content = _match_eol(edit.content, use_crlf=use_crlf)
         assert_safe_for_output(
             normalized_content,
             runtime_secrets=runtime_secrets,
@@ -191,7 +191,7 @@ def build_draft_patch(
     # Apply verified edits inside the isolated temporary repo copy so verifier can check them.
     for target_path, content in pending_writes:
         target_path.parent.mkdir(parents=True, exist_ok=True)
-        target_path.write_text(content, encoding="utf-8", newline="\n")
+        target_path.write_text(content, encoding="utf-8", newline="")
 
     pr_title = (triage.pr_title or f"fix: address #{candidate.issue_number}").strip()
     pr_body = (
@@ -209,7 +209,7 @@ def build_draft_patch(
     patch_file = drafts_dir / f"{stem}.patch"
     meta_file = drafts_dir / f"{stem}.json"
 
-    patch_file.write_text(unified_diff, encoding="utf-8", newline="\n")
+    patch_file.write_text(unified_diff, encoding="utf-8", newline="")
 
     draft = DraftPR(
         issue_key=candidate.issue_key,

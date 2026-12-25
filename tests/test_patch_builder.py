@@ -92,7 +92,7 @@ def test_build_draft_patch_handles_no_trailing_newline_and_crlf(tmp_path: Path) 
         repo_dir=repo_dir,
         drafts_dir=drafts_dir,
     )
-    patch_text = Path(draft.patch_path).read_text(encoding="utf-8")
+    patch_text = Path(draft.patch_path).read_bytes().decode("utf-8")
     assert "\\ No newline at end of file" in patch_text
     assert draft.changed_files == ["app.py"]
 

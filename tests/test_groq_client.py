@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import httpx
 from groq import RateLimitError
 
 from bounty_bot.ai.groq_client import GroqTriageClient
@@ -87,7 +88,10 @@ def test_triage_rate_limit_makes_at_most_three_attempts(tmp_path: Path) -> None:
 
     rate_err = RateLimitError(
         message="rate limit",
-        response=MagicMock(status_code=429, headers={}),
+        response=httpx.Response(
+            429,
+            request=httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions"),
+        ),
         body={},
     )
     create_mock = MagicMock(side_effect=rate_err)
