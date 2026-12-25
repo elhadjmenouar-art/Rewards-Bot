@@ -41,8 +41,8 @@
     "HiveForensics-AI/knolo-core#294": {
       "issue_key": "HiveForensics-AI/knolo-core#294",
       "status": "rejected",
-      "updated_at": "2026-12-24T18:42:54+00:00",
-      "last_checked_at": "2026-12-24T18:47:06.001653+00:00",
+      "updated_at": "2026-12-25T17:03:35+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607895+00:00",
       "source": "opire",
       "reward_usd": 400.0,
       "payout_network": "UNSUPPORTED",
@@ -65,8 +65,8 @@
     "krakenhavoc/cmd_and_ctrl#6980": {
       "issue_key": "krakenhavoc/cmd_and_ctrl#6980",
       "status": "rejected",
-      "updated_at": "2026-12-25T14:21:27+00:00",
-      "last_checked_at": "2026-12-25T14:24:53.994063+00:00",
+      "updated_at": "2026-12-25T17:01:21+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607990+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
@@ -365,8 +365,8 @@
     "inchang-ing/zcode-PR#8": {
       "issue_key": "inchang-ing/zcode-PR#8",
       "status": "rejected",
-      "updated_at": "2026-12-24T11:18:44+00:00",
-      "last_checked_at": "2026-12-24T11:22:06.928074+00:00",
+      "updated_at": "2026-12-25T17:03:30+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607920+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
@@ -389,8 +389,8 @@
     "hans1177/jaewoon-games#20742": {
       "issue_key": "hans1177/jaewoon-games#20742",
       "status": "rejected",
-      "updated_at": "2026-12-25T14:21:19+00:00",
-      "last_checked_at": "2026-12-25T14:24:53.994071+00:00",
+      "updated_at": "2026-12-25T17:03:10+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607968+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
@@ -797,8 +797,8 @@
     "ethereum/pq-chain-analysis#209": {
       "issue_key": "ethereum/pq-chain-analysis#209",
       "status": "rejected",
-      "updated_at": "2026-12-25T14:21:19+00:00",
-      "last_checked_at": "2026-12-25T14:24:53.994080+00:00",
+      "updated_at": "2026-12-25T17:01:22+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607977+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
@@ -1969,6 +1969,174 @@
       "feasibility_score": 0.0,
       "reason": "low-stars:8",
       "pr_url": null
+    },
+    "freedom-winds/BountyScout#1538": {
+      "issue_key": "freedom-winds/BountyScout#1538",
+      "status": "rejected",
+      "updated_at": "2026-12-25T17:03:48+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607834+00:00",
+      "source": "opire",
+      "reward_usd": 100.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "repo-is-fork",
+      "pr_url": null
+    },
+    "Solizardking/Crust#524": {
+      "issue_key": "Solizardking/Crust#524",
+      "status": "rejected",
+      "updated_at": "2026-12-25T17:03:35+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607884+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "blocked-keyword:c++",
+      "pr_url": null
+    },
+    "Solizardking/Crust#519": {
+      "issue_key": "Solizardking/Crust#519",
+      "status": "rejected",
+      "updated_at": "2026-12-25T17:03:31+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607904+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "unverifiable-translation-task",
+      "pr_url": null
+    },
+    "Solizardking/Crust#518": {
+      "issue_key": "Solizardking/Crust#518",
+      "status": "rejected",
+      "updated_at": "2026-12-25T17:03:30+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607912+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "unverifiable-translation-task",
+      "pr_url": null
+    },
+    "Solizardking/Crust#516": {
+      "issue_key": "Solizardking/Crust#516",
+      "status": "rejected",
+      "updated_at": "2026-12-25T17:03:29+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607929+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "unverifiable-translation-task",
+      "pr_url": null
+    },
+    "Solizardking/Crust#514": {
+      "issue_key": "Solizardking/Crust#514",
+      "status": "rejected",
+      "updated_at": "2026-12-25T17:03:29+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607935+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "unverifiable-translation-task",
+      "pr_url": null
+    },
+    "Solizardking/Crust#521": {
+      "issue_key": "Solizardking/Crust#521",
+      "status": "rejected",
+      "updated_at": "2026-12-25T17:03:28+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607942+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "unverifiable-translation-task",
+      "pr_url": null
+    },
+    "Solizardking/Crust#513": {
+      "issue_key": "Solizardking/Crust#513",
+      "status": "rejected",
+      "updated_at": "2026-12-25T17:03:26+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607953+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "unverifiable-translation-task",
+      "pr_url": null
+    },
+    "Solizardking/Crust#515": {
+      "issue_key": "Solizardking/Crust#515",
+      "status": "rejected",
+      "updated_at": "2026-12-25T17:03:25+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607960+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "unverifiable-translation-task",
+      "pr_url": null
+    },
+    "FinChippay/Finchippay-Solution#1059": {
+      "issue_key": "FinChippay/Finchippay-Solution#1059",
+      "status": "rejected",
+      "updated_at": "2026-12-25T17:00:18+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.607998+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:5",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#4874": {
+      "issue_key": "Ikalus1988/MisakaNet#4874",
+      "status": "rejected",
+      "updated_at": "2026-12-09T07:52:19+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.608006+00:00",
+      "source": "opire",
+      "reward_usd": 0.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "zero-bounty-unpaid",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#4876": {
+      "issue_key": "Ikalus1988/MisakaNet#4876",
+      "status": "rejected",
+      "updated_at": "2026-12-09T07:52:13+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.608013+00:00",
+      "source": "opire",
+      "reward_usd": 0.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "zero-bounty-unpaid",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#5368": {
+      "issue_key": "Ikalus1988/MisakaNet#5368",
+      "status": "rejected",
+      "updated_at": "2026-12-09T07:51:27+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.608019+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "zhangjiayang6835-cyber/bounty-plaza#4410": {
+      "issue_key": "zhangjiayang6835-cyber/bounty-plaza#4410",
+      "status": "rejected",
+      "updated_at": "2026-12-06T19:40:05+00:00",
+      "last_checked_at": "2026-12-25T17:06:17.608026+00:00",
+      "source": "opire",
+      "reward_usd": 175.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "blocked-mirror-repo:bounty-plaza",
+      "pr_url": null
     }
   },
   "pending_approvals": {
@@ -1990,10 +2158,14 @@
     "date": "2026-12-24",
     "requests": 8
   },
-  "last_scout_run": "2026-12-25T14:24:54.702006+00:00",
+  "github_models_usage": {
+    "date": "",
+    "requests": 0
+  },
+  "last_scout_run": "2026-12-25T17:06:18.121910+00:00",
   "last_poll_run": "2026-12-25T10:14:02.031345+00:00",
   "last_scout_summary": {
-    "raw_total": 44,
+    "raw_total": 31,
     "passed_total": 0,
     "shortlisted_total": 0,
     "cards_sent": 0,
@@ -2001,25 +2173,28 @@
     "source_raw": {
       "opire": 30,
       "algora_verified_orgs": 1,
-      "official_repo_bounty": 13
+      "official_repo_bounty": 0,
+      "crypto_stablecoin_bounties": 0
     },
     "source_skipped_seen": {
-      "opire": 15,
+      "opire": 11,
       "algora_verified_orgs": 1,
-      "official_repo_bounty": 12
+      "official_repo_bounty": 0,
+      "crypto_stablecoin_bounties": 0
     },
     "source_passed": {
       "opire": 0,
       "algora_verified_orgs": 0,
-      "official_repo_bounty": 0
+      "official_repo_bounty": 0,
+      "crypto_stablecoin_bounties": 0
     },
     "rate_limited_sources": [],
     "top_reasons": {
-      "unsupported-payout-rail:Stripe/Fiat": 5,
+      "unverifiable-translation-task": 7,
       "low-stars:0": 3,
-      "unverifiable-translation-task": 1,
-      "unsupported-payout-rail:Bitcoin": 1,
-      "unsupported-payout-rail:Solana": 1
+      "repo-is-fork": 2,
+      "zero-bounty-unpaid": 2,
+      "blocked-keyword:c++": 1
     },
     "groq_remaining_today": 60
   }
