@@ -65,8 +65,8 @@
     "krakenhavoc/cmd_and_ctrl#6980": {
       "issue_key": "krakenhavoc/cmd_and_ctrl#6980",
       "status": "rejected",
-      "updated_at": "2026-12-25T05:59:46+00:00",
-      "last_checked_at": "2026-12-25T06:04:28.455931+00:00",
+      "updated_at": "2026-12-25T14:21:27+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994063+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
@@ -389,8 +389,8 @@
     "hans1177/jaewoon-games#20742": {
       "issue_key": "hans1177/jaewoon-games#20742",
       "status": "rejected",
-      "updated_at": "2026-12-25T13:48:40+00:00",
-      "last_checked_at": "2026-12-25T13:50:45.171212+00:00",
+      "updated_at": "2026-12-25T14:21:19+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994071+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
@@ -701,8 +701,8 @@
     "siccfo/sic-escrow#111": {
       "issue_key": "siccfo/sic-escrow#111",
       "status": "rejected",
-      "updated_at": "2026-12-25T12:47:09+00:00",
-      "last_checked_at": "2026-12-25T13:50:45.171262+00:00",
+      "updated_at": "2026-12-25T14:00:35+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994114+00:00",
       "source": "official_repo_bounty",
       "reward_usd": 25.0,
       "payout_network": "UNSUPPORTED",
@@ -797,8 +797,8 @@
     "ethereum/pq-chain-analysis#209": {
       "issue_key": "ethereum/pq-chain-analysis#209",
       "status": "rejected",
-      "updated_at": "2026-12-24T18:44:31+00:00",
-      "last_checked_at": "2026-12-24T18:47:06.001575+00:00",
+      "updated_at": "2026-12-25T14:21:19+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994080+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
@@ -1825,6 +1825,150 @@
       "feasibility_score": 0.0,
       "reason": "blocked-mirror-repo:bounty-board",
       "pr_url": null
+    },
+    "firecrawl/firecrawl#6660": {
+      "issue_key": "firecrawl/firecrawl#6660",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:23:54+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.993985+00:00",
+      "source": "opire",
+      "reward_usd": 100.0,
+      "payout_network": "UNSUPPORTED",
+      "feasibility_score": 0.0,
+      "reason": "unsupported-payout-rail:Stripe/Fiat",
+      "pr_url": null
+    },
+    "josedab/chronicle#129": {
+      "issue_key": "josedab/chronicle#129",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:24:06+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994005+00:00",
+      "source": "opire",
+      "reward_usd": 75.0,
+      "payout_network": "UNSUPPORTED",
+      "feasibility_score": 0.0,
+      "reason": "unsupported-payout-rail:Stripe/Fiat",
+      "pr_url": null
+    },
+    "akash-network/website#1501": {
+      "issue_key": "akash-network/website#1501",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:23:22+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994014+00:00",
+      "source": "opire",
+      "reward_usd": 100.0,
+      "payout_network": "UNSUPPORTED",
+      "feasibility_score": 0.0,
+      "reason": "unsupported-payout-rail:Stripe/Fiat",
+      "pr_url": null
+    },
+    "Solizardking/Crust#494": {
+      "issue_key": "Solizardking/Crust#494",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:23:12+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994022+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "unverifiable-translation-task",
+      "pr_url": null
+    },
+    "AI-WorkDeck/aiworkdeck#2666": {
+      "issue_key": "AI-WorkDeck/aiworkdeck#2666",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:23:11+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994029+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNSUPPORTED",
+      "feasibility_score": 0.0,
+      "reason": "unsupported-payout-rail:Stripe/Fiat",
+      "pr_url": null
+    },
+    "nick-transition/fitapp#311": {
+      "issue_key": "nick-transition/fitapp#311",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:22:53+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994036+00:00",
+      "source": "opire",
+      "reward_usd": 100.0,
+      "payout_network": "UNSUPPORTED",
+      "feasibility_score": 0.0,
+      "reason": "unsupported-payout-rail:Stripe/Fiat",
+      "pr_url": null
+    },
+    "relayhop/sn-monetization-runtime#1505": {
+      "issue_key": "relayhop/sn-monetization-runtime#1505",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:22:44+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994043+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNSUPPORTED",
+      "feasibility_score": 0.0,
+      "reason": "unsupported-payout-rail:Bitcoin",
+      "pr_url": null
+    },
+    "Solizardking/Crust#488": {
+      "issue_key": "Solizardking/Crust#488",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:22:11+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994050+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNSUPPORTED",
+      "feasibility_score": 0.0,
+      "reason": "unsupported-payout-rail:Solana",
+      "pr_url": null
+    },
+    "timfromhcs/HCSMath-Research-Engine#1": {
+      "issue_key": "timfromhcs/HCSMath-Research-Engine#1",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:21:36+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994056+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:1",
+      "pr_url": null
+    },
+    "InferMatrixLab/InferRSI#1877": {
+      "issue_key": "InferMatrixLab/InferRSI#1877",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:20:52+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994087+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "VibraniumAudits/.github#2": {
+      "issue_key": "VibraniumAudits/.github#2",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:20:30+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994100+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "ZecHub/zec-bounties#828": {
+      "issue_key": "ZecHub/zec-bounties#828",
+      "status": "rejected",
+      "updated_at": "2026-12-25T14:19:14+00:00",
+      "last_checked_at": "2026-12-25T14:24:53.994107+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:8",
+      "pr_url": null
     }
   },
   "pending_approvals": {
@@ -1846,23 +1990,23 @@
     "date": "2026-12-24",
     "requests": 8
   },
-  "last_scout_run": "2026-12-25T13:50:45.235719+00:00",
+  "last_scout_run": "2026-12-25T14:24:54.702006+00:00",
   "last_poll_run": "2026-12-25T10:14:02.031345+00:00",
   "last_scout_summary": {
     "raw_total": 44,
     "passed_total": 0,
     "shortlisted_total": 0,
     "cards_sent": 0,
-    "summary_sent": false,
+    "summary_sent": true,
     "source_raw": {
       "opire": 30,
       "algora_verified_orgs": 1,
       "official_repo_bounty": 13
     },
     "source_skipped_seen": {
-      "opire": 12,
+      "opire": 15,
       "algora_verified_orgs": 1,
-      "official_repo_bounty": 4
+      "official_repo_bounty": 12
     },
     "source_passed": {
       "opire": 0,
@@ -1871,11 +2015,11 @@
     },
     "rate_limited_sources": [],
     "top_reasons": {
-      "low-stars:1": 6,
-      "low-stars:0": 4,
-      "low-stars:4": 3,
-      "zero-bounty-unpaid": 3,
-      "blocked-keyword:private key": 2
+      "unsupported-payout-rail:Stripe/Fiat": 5,
+      "low-stars:0": 3,
+      "unverifiable-translation-task": 1,
+      "unsupported-payout-rail:Bitcoin": 1,
+      "unsupported-payout-rail:Solana": 1
     },
     "groq_remaining_today": 60
   }
