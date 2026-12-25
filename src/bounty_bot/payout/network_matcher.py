@@ -32,8 +32,11 @@ _SUPPORTED_PATTERNS: dict[PayoutNetwork, tuple[re.Pattern[str], ...]] = {
         re.compile(r"\busd[ct][-_\s/]?sol(?:ana)?\b", re.IGNORECASE),
     ),
     PayoutNetwork.BASE: (
-        re.compile(r"\bbase\s+(chain|network|mainnet|usdc|usdt|wallet|address)\b", re.IGNORECASE),
-        re.compile(r"\bon\s+base\b", re.IGNORECASE),
+        re.compile(
+            r"\bbase\s+(chain|network|mainnet|l2|usdc|usdt|wallet|address)\b",
+            re.IGNORECASE,
+        ),
+        re.compile(r"\b(?:on|or|and|via)\s+base\b", re.IGNORECASE),
         re.compile(r"\busd[ct][-_\s/]?base\b", re.IGNORECASE),
     ),
     PayoutNetwork.ARBITRUM: (
