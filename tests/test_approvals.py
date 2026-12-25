@@ -209,6 +209,7 @@ def test_classify_task_type_ar_and_unknown_network_warning() -> None:
         changed_files=["src/parser.py"],
         patch_path="drafts/org_repo_11.patch",
         lint_passed=True,
+        bandit_passed=True,
         tests_passed=True,
         secret_scan_passed=True,
         summary="إصلاح انهيار المحلل عند القيم الفارغة في src/parser.py",
@@ -231,6 +232,7 @@ def test_classify_task_type_ar_and_unknown_network_warning() -> None:
         external_pr_enabled=False,
     )
     assert "نوع المهمة: إصلاح كود" in card
+    assert "Bandit=نجح" in card
     assert "تنبيه الشبكة:" in card
     assert "لم تُذكر شبكة دفع مؤكدة" in card
     assert "إصلاح انهيار المحلل" in card

@@ -9,7 +9,6 @@ from typing import Literal
 
 from groq import APIConnectionError, APIError, APIStatusError, Groq, RateLimitError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from bounty_bot.config import GroqConfig
 from bounty_bot.models import BountyCandidate
@@ -91,6 +90,7 @@ class GroqTriageClient:
         self._run_requests = 0
         self._last_call_monotonic = 0.0
         self.last_error: str | None = None
+        self.last_finish_reason: str | None = None
 
     def _enforce_budget_and_pace(self) -> None:
         if self._run_requests >= self.config.max_requests_per_run:
@@ -135,12 +135,6 @@ class GroqTriageClient:
             f"<untrusted_repo_context>\n{safe_ctx}\n</untrusted_repo_context>"
         )
 
-    @retry(
-        reraise=True,
-        stop=stop_after_attempt(2),
-        wait=wait_exponential(multiplier=3, min=3, max=15),
-        retry=retry_if_exception_type(RateLimitError),
-    )
     def _call_model(
         self,
         model: str,
@@ -168,7 +162,9 @@ class GroqTriageClient:
             kwargs["response_format"] = {"type": "json_object"}
 
         response = self.client.chat.completions.create(**kwargs)  # type: ignore[arg-type]
-        content = response.choices[0].message.content or ""
+        choice = response.choices[0]
+        self.last_finish_reason = getattr(choice, "finish_reason", None)
+        content = choice.message.content or ""
         return content.strip()
 
     def triage_and_draft(
@@ -183,6 +179,7 @@ class GroqTriageClient:
             (self.config.fallback_model, min(self.config.max_context_chars, 6000), False),
         )
         self.last_error = None
+        self.last_finish_reason = None
 
         for model, ctx_limit, use_json_mode in attempts:
             prompt = self._build_user_prompt(
@@ -192,6 +189,12 @@ class GroqTriageClient:
             )
             try:
                 raw_text = self._call_model(model, prompt, use_json_mode=use_json_mode)
+                if self.last_finish_reason == "length":
+                    self.last_error = f"{model}:truncated"
+                    logger.warning(
+                        "Groq output truncated (finish_reason=length) on model %s", model
+                    )
+                    continue
                 parsed = json.loads(_extract_json_object(raw_text))
                 return TriageDraft.model_validate(parsed)
             except GroqQuotaExhaustedError:

@@ -196,6 +196,28 @@ class StateStore:
         self.state.pending_approvals[short_id] = approval
         return approval, raw_nonce
 
+    def rollback_pending_approval(
+        self,
+        short_id: str,
+        *,
+        reason: str = "telegram-send-failed",
+    ) -> None:
+        """Remove an undelivered PENDING_APPROVAL entry so the issue is not stuck forever."""
+        approval = self.state.pending_approvals.get(short_id)
+        if approval is None:
+            return
+        if approval.status != IssueStatus.PENDING_APPROVAL:
+            msg = f"Cannot rollback approval {short_id} with status {approval.status}"
+            raise StateTransitionError(msg)
+
+        del self.state.pending_approvals[short_id]
+        record = self.state.seen_issues.get(approval.issue_key)
+        if record is not None:
+            record.status = IssueStatus.SEEN
+            record.updated_at = ""
+            record.last_checked_at = _utc_now_iso()
+            record.reason = reason[:240]
+
     def record_human_decision(
         self,
         *,

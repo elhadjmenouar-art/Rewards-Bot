@@ -35,7 +35,12 @@ _UNSUPPORTED_PATTERNS: dict[str, re.Pattern[str]] = {
     "Optimism": re.compile(r"\boptimism\b", re.I),
     "Base": re.compile(r"\bbase\s+(chain|network|mainnet|usdc)\b", re.I),
     "Bitcoin": re.compile(r"\b(bitcoin|btc\s+(wallet|address|lightning))\b", re.I),
-    "Stripe/Fiat": re.compile(r"\b(stripe|paypal|wise|bank\s+transfer|wire\s+transfer)\b", re.I),
+    "Stripe/Fiat": re.compile(
+        r"\b(stripe|paypal|transferwise|bank\s+transfer|wire\s+transfer)\b"
+        r"|\bwise\s+(?:transfer|payout|payment|account)\b"
+        r"|\bpaid?\s+(?:via|with|through|by)\s+wise\b",
+        re.I,
+    ),
 }
 
 

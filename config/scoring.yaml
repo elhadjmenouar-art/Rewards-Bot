@@ -28,10 +28,10 @@ groq:
   max_requests_per_run: 10      # Max Groq calls per scout run
   max_candidates_per_run: 4     # Max top-ranked issues triaged by AI per run
   min_seconds_between_calls: 7  # Keeps pace safely under 10 RPM
-  max_context_chars: 18000      # Controls token budget per request
+  max_context_chars: 12000      # Leaves headroom for prompt + completion under 8K TPM cap
   temperature: 0.1
 
-# GitHub Actions execution cadence (tuned for PRIVATE repo 2,000 free min/month).
+# GitHub Actions execution cadence (PUBLIC repo has unlimited standard runner minutes; polite cadence kept).
 schedule:
   scout_interval_hours: 6
   approval_poll_interval_minutes: 60

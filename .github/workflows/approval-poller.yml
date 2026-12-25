@@ -31,24 +31,47 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 1
           persist-credentials: true  # zizmor: ignore[artipacked] needed to push state.json
 
+      - name: Check if any Telegram approval is pending
+        id: pending
+        run: |
+          python3 - <<'PY' >> "${GITHUB_OUTPUT}"
+          import json
+          from pathlib import Path
+
+          state_path = Path("state/state.json")
+          has_pending = False
+          if state_path.exists():
+              data = json.loads(state_path.read_text(encoding="utf-8"))
+              approvals = data.get("pending_approvals", {})
+              has_pending = any(
+                  isinstance(item, dict) and item.get("status") == "pending_approval"
+                  for item in approvals.values()
+              )
+          print(f"has_pending={'true' if has_pending else 'false'}")
+          PY
+
       - name: Set up uv and Python 3.12
-        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        if: github.event_name == 'workflow_dispatch' || steps.pending.outputs.has_pending == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
+          cache-dependency-glob: "**/pyproject.toml"
 
       - name: Install dependencies
+        if: github.event_name == 'workflow_dispatch' || steps.pending.outputs.has_pending == 'true'
         run: uv sync --no-dev
 
       - name: Install Gitleaks CLI (MIT, free) with SHA256 verification
+        if: github.event_name == 'workflow_dispatch' || steps.pending.outputs.has_pending == 'true'
         env:
-          GITLEAKS_VERSION: "8.24.2"
+          GITLEAKS_VERSION: "8.30.1"
         run: |
           set -euo pipefail
           TMP_DIR="$(mktemp -d)"
@@ -64,14 +87,17 @@ jobs:
           tar -xzf "${TMP_DIR}/${TAR_NAME}" -C /usr/local/bin gitleaks
 
       - name: Poll Telegram approval buttons
+        if: github.event_name == 'workflow_dispatch' || steps.pending.outputs.has_pending == 'true'
         run: uv run bounty-bot poll-approvals
 
       - name: Scan state and drafts with Gitleaks before commit
+        if: github.event_name == 'workflow_dispatch' || steps.pending.outputs.has_pending == 'true'
         run: |
           gitleaks dir state --config .gitleaks.toml --no-banner --redact --exit-code 1
           gitleaks dir drafts --config .gitleaks.toml --no-banner --redact --exit-code 1
 
       - name: Commit updated approval state (with rebase retry)
+        if: github.event_name == 'workflow_dispatch' || steps.pending.outputs.has_pending == 'true'
         run: |
           set -euo pipefail
           if [ -n "$(git status --porcelain state/state.json drafts/)" ]; then

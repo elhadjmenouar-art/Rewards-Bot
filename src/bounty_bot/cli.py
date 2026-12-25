@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import shutil
@@ -54,6 +55,7 @@ def _shallow_clone(repo_full_name: str, dest: Path) -> bool:
                 "clone",
                 "--depth",
                 "1",
+                "--filter=blob:none",
                 f"https://github.com/{repo_full_name}.git",
                 str(dest),
             ],
@@ -233,19 +235,23 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                     )
                     continue
 
+                patch_file = Path(draft.patch_path)
+                meta_file = patch_file.with_suffix(".json")
                 verification = verify_draft_repo(
                     repo_dir=repo_dir,
                     changed_files=draft.changed_files,
                     drafts_dir=settings.drafts_dir,
+                    draft_files=[patch_file, meta_file],
                     gitleaks_config=gitleaks_cfg if gitleaks_cfg.exists() else None,
                     timeout_seconds=scoring.thresholds.verification_timeout_seconds,
                 )
                 draft.lint_passed = verification.lint_passed
                 draft.tests_passed = verification.tests_passed
+                draft.bandit_passed = verification.bandit_passed
                 draft.secret_scan_passed = verification.gitleaks_passed
                 if not verification.gitleaks_passed:
-                    Path(draft.patch_path).unlink(missing_ok=True)
-                    Path(draft.patch_path).with_suffix(".json").unlink(missing_ok=True)
+                    patch_file.unlink(missing_ok=True)
+                    meta_file.unlink(missing_ok=True)
                     store.upsert_issue(
                         issue_key=candidate.issue_key,
                         status=IssueStatus.REJECTED,
@@ -254,6 +260,12 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                         reason="gitleaks-blocked",
                     )
                     continue
+
+                # Persist final verification outcomes back to draft metadata on disk.
+                meta_file.write_text(
+                    json.dumps(draft.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                )
 
                 payout_net = candidate.payout.network if candidate.payout else PayoutNetwork.UNKNOWN
                 should_attach = bool(candidate.payout and candidate.payout.should_attach_wallet)
@@ -289,6 +301,11 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                         cards_sent += 1
                     except TelegramAPIError as exc:
                         logger.warning("Failed to send Telegram card: %s", exc)
+                        store.rollback_pending_approval(
+                            approval.short_id, reason="telegram-send-failed"
+                        )
+                        patch_file.unlink(missing_ok=True)
+                        meta_file.unlink(missing_ok=True)
     finally:
         should_send_summary = send_summary or (
             os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"

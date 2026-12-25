@@ -138,3 +138,39 @@ def test_telegram_offset_is_monotonic(tmp_path: Path) -> None:
     assert store.state.telegram_offset == 11
     store.advance_telegram_offset(5)
     assert store.state.telegram_offset == 11
+
+
+def test_rollback_pending_approval_allows_retry_and_blocks_finalized(tmp_path: Path) -> None:
+    store = StateStore(tmp_path / "state.json")
+    store.load()
+    approval, _ = store.register_pending_approval(
+        issue_key="org/repo#44",
+        issue_url="https://github.com/org/repo/issues/44",
+        draft_path="drafts/org_repo_44.patch",
+        updated_at="2026-12-20T00:00:00Z",
+        payout_network=PayoutNetwork.UNKNOWN,
+        should_attach_wallet=False,
+    )
+    store.rollback_pending_approval(approval.short_id, reason="telegram-send-failed")
+    assert approval.short_id not in store.state.pending_approvals
+    assert store.state.seen_issues["org/repo#44"].status == IssueStatus.SEEN
+    assert store.should_process_issue("org/repo#44", "2026-12-20T00:00:00Z") is True
+
+    # Approved item must never be rolled back.
+    approval2, raw_nonce2 = store.register_pending_approval(
+        issue_key="org/repo#45",
+        issue_url="https://github.com/org/repo/issues/45",
+        draft_path="drafts/org_repo_45.patch",
+        updated_at="2026-12-20T00:00:00Z",
+        payout_network=PayoutNetwork.UNKNOWN,
+        should_attach_wallet=False,
+    )
+    store.record_human_decision(
+        short_id=approval2.short_id,
+        nonce=raw_nonce2,
+        approved=True,
+        from_chat_id="123456",
+        expected_chat_id="123456",
+    )
+    with pytest.raises(StateTransitionError, match="Cannot rollback"):
+        store.rollback_pending_approval(approval2.short_id)

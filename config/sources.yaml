@@ -21,8 +21,8 @@ sources:
     enabled: true
     trusted: true
     queries:
-      - 'is:issue is:open no:assignee "/bounty" "$" archived:false'
-      - 'is:issue is:open no:assignee label:"bounty" "opire" archived:false'
+      - 'is:issue is:open no:assignee "/bounty" "$" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
+      - 'is:issue is:open no:assignee label:"bounty" "opire" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
 
   algora_verified_orgs:
     enabled: true
@@ -39,7 +39,7 @@ sources:
     enabled: true
     trusted: false  # Requires explicit reward marker + healthy repo signals
     queries:
-      - 'is:issue is:open no:assignee label:"bounty" "reward" archived:false'
+      - 'is:issue is:open no:assignee label:"bounty" "reward" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
 
   polar:
     enabled: false  # Opt-in only

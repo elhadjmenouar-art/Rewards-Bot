@@ -4,14 +4,26 @@ from __future__ import annotations
 
 import difflib
 import json
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path, PurePosixPath
 
 from bounty_bot.ai.groq_client import FileEdit, TriageDraft
 from bounty_bot.models import BountyCandidate, DraftPR
 from bounty_bot.security.secret_guard import assert_safe_for_output
 
-_FORBIDDEN_PREFIXES = (".git/", ".github/workflows/", ".env")
+_FORBIDDEN_PREFIXES = (
+    ".git/",
+    ".github/workflows/",
+    ".github/actions/",
+    ".env",
+    ".gitleaks.toml",
+    "SECURITY.md",
+)
+_FORBIDDEN_SUFFIXES = (".pem", ".key", ".p12", ".pfx")
 
 
 class PatchBuildError(ValueError):
@@ -40,7 +52,82 @@ def validate_edit_path(raw_path: str) -> PurePosixPath:
         if posix_str == prefix.rstrip("/") or posix_str.startswith(prefix):
             msg = f"Sensitive target path rejected: {raw_path!r}"
             raise PatchBuildError(msg)
+    if posix_str.lower().endswith(_FORBIDDEN_SUFFIXES):
+        msg = f"Sensitive key/certificate path rejected: {raw_path!r}"
+        raise PatchBuildError(msg)
     return rel
+
+
+def _normalize_lf(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _format_unified_diff(old_text: str, new_text: str, rel_posix: str, *, is_new: bool) -> str:
+    """Generate a strict git-apply-compatible unified diff handling missing trailing newlines."""
+    old_norm = _normalize_lf(old_text)
+    new_norm = _normalize_lf(new_text)
+    old_lines = old_norm.splitlines(keepends=True)
+    new_lines = new_norm.splitlines(keepends=True)
+    fromfile = "/dev/null" if is_new else f"a/{rel_posix}"
+    tofile = f"b/{rel_posix}"
+
+    raw_diff = list(
+        difflib.unified_diff(
+            old_lines,
+            new_lines,
+            fromfile=fromfile,
+            tofile=tofile,
+        )
+    )
+    if not raw_diff:
+        return ""
+
+    fixed: list[str] = []
+    for line in raw_diff:
+        if line.endswith("\n"):
+            fixed.append(line)
+        else:
+            fixed.append(line + "\n")
+            fixed.append("\\ No newline at end of file\n")
+    return "".join(fixed)
+
+
+def verify_patch_applies(patch_text: str, repo_dir: Path) -> tuple[bool, str]:
+    """Run `git apply --check` when git is available to guarantee patch applies cleanly."""
+    if not patch_text.strip():
+        return True, "empty-patch"
+    git_bin = shutil.which("git")
+    if git_bin is None or not (repo_dir / ".git").exists():
+        return True, "git-check-skipped"
+
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".patch", encoding="utf-8", delete=False
+    ) as tf:
+        tf.write(patch_text)
+        patch_path = Path(tf.name)
+    try:
+        env = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "HOME": str(patch_path.parent),
+            "GIT_TERMINAL_PROMPT": "0",
+        }
+        completed = subprocess.run(  # noqa: S603
+            [git_bin, "apply", "--check", str(patch_path)],
+            cwd=repo_dir,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        if completed.returncode == 0:
+            return True, "ok"
+        err = (completed.stderr or completed.stdout).strip()[:240]
+        return False, err
+    except (subprocess.SubprocessError, OSError) as exc:
+        return False, type(exc).__name__
+    finally:
+        patch_path.unlink(missing_ok=True)
 
 
 def build_draft_patch(
@@ -59,6 +146,7 @@ def build_draft_patch(
 
     diff_chunks: list[str] = []
     changed_files: list[str] = []
+    pending_writes: list[tuple[Path, str]] = []
 
     for edit in triage.proposed_edits:
         rel = validate_edit_path(edit.path)
@@ -67,36 +155,44 @@ def build_draft_patch(
             msg = f"Resolved path escapes repository sandbox: {edit.path!r}"
             raise PatchBuildError(msg)
 
+        is_new = False
         old_text = ""
         if target_path.exists() and target_path.is_file():
+            if edit.action == "create":
+                msg = f"Refusing to overwrite existing file with action='create': {edit.path!r}"
+                raise PatchBuildError(msg)
             old_text = target_path.read_text(encoding="utf-8", errors="replace")
         elif edit.action == "modify":
             msg = f"Cannot modify missing file: {edit.path!r}"
             raise PatchBuildError(msg)
+        else:
+            is_new = True
 
+        normalized_content = _normalize_lf(edit.content)
         assert_safe_for_output(
-            edit.content,
+            normalized_content,
             runtime_secrets=runtime_secrets,
             context=f"draft-edit:{rel.as_posix()}",
         )
 
-        # Write edit inside the isolated temporary repo copy so verifier can check it.
-        target_path.parent.mkdir(parents=True, exist_ok=True)
-        target_path.write_text(edit.content, encoding="utf-8")
-
-        diff_lines = list(
-            difflib.unified_diff(
-                old_text.splitlines(keepends=True),
-                edit.content.splitlines(keepends=True),
-                fromfile=f"a/{rel.as_posix()}",
-                tofile=f"b/{rel.as_posix()}",
-            )
-        )
-        if diff_lines:
-            diff_chunks.append("".join(diff_lines))
+        chunk = _format_unified_diff(old_text, normalized_content, rel.as_posix(), is_new=is_new)
+        if chunk:
+            diff_chunks.append(chunk)
             changed_files.append(rel.as_posix())
+            pending_writes.append((target_path, normalized_content))
 
-    unified_diff = "\n".join(diff_chunks)
+    unified_diff = "".join(diff_chunks)
+    if unified_diff:
+        applies_ok, apply_msg = verify_patch_applies(unified_diff, repo_dir)
+        if not applies_ok:
+            msg = f"Generated patch failed git apply --check: {apply_msg}"
+            raise PatchBuildError(msg)
+
+    # Apply verified edits inside the isolated temporary repo copy so verifier can check them.
+    for target_path, content in pending_writes:
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_text(content, encoding="utf-8", newline="\n")
+
     pr_title = (triage.pr_title or f"fix: address #{candidate.issue_number}").strip()
     pr_body = (
         triage.pr_body.strip()
@@ -113,7 +209,7 @@ def build_draft_patch(
     patch_file = drafts_dir / f"{stem}.patch"
     meta_file = drafts_dir / f"{stem}.json"
 
-    patch_file.write_text(unified_diff, encoding="utf-8")
+    patch_file.write_text(unified_diff, encoding="utf-8", newline="\n")
 
     draft = DraftPR(
         issue_key=candidate.issue_key,

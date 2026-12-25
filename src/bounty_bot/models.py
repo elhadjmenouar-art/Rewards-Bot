@@ -94,6 +94,7 @@ class DraftPR(BaseModel):
     patch_path: str
     tests_passed: bool | None = None
     lint_passed: bool | None = None
+    bandit_passed: bool | None = None
     secret_scan_passed: bool = False
     summary: str = ""
     risk_notes: str = ""

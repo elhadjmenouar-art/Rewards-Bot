@@ -9,16 +9,31 @@ from datetime import UTC, datetime, timedelta
 
 from github import Auth, Github, GithubException, RateLimitExceededException
 from github.Issue import Issue
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from bounty_bot.config import SourcesConfig
-from bounty_bot.discovery.filters import FilterDecision, extract_reward_usd
+from bounty_bot.discovery.filters import (
+    FilterDecision,
+    extract_reward_usd,
+    strip_opire_boilerplate,
+)
 from bounty_bot.models import BountyCandidate
 from bounty_bot.payout.network_matcher import detect_payout_network
 
 logger = logging.getLogger(__name__)
 
 _CREATED_QUALIFIER_RE = re.compile(r"\bcreated:", re.IGNORECASE)
+_MAX_BOT_COMMENTS_SCAN = 50
+
+
+def _is_retryable_github_error(exc: BaseException) -> bool:
+    """Retry only transient GitHub 5xx/network errors, never rate limits or 4xx."""
+    if isinstance(exc, RateLimitExceededException):
+        return False
+    if isinstance(exc, GithubException):
+        status = getattr(exc, "status", None)
+        return status is None or status >= 500
+    return False
 
 
 def _ensure_utc(dt: datetime | None) -> datetime:
@@ -66,7 +81,7 @@ class GitHubScout:
         reraise=True,
         stop=stop_after_attempt(3),
         wait=wait_exponential(multiplier=2, min=2, max=20),
-        retry=retry_if_exception_type(GithubException),
+        retry=retry_if_exception(_is_retryable_github_error),
     )
     def _search_issues(self, query: str) -> list[Issue]:
         results = self.client.search_issues(query=query, sort="updated", order="desc")
@@ -105,7 +120,7 @@ class GitHubScout:
         wanted = {login.lower() for login in bot_logins}
         try:
             for idx, comment in enumerate(issue.get_comments()):
-                if idx >= 15:
+                if idx >= _MAX_BOT_COMMENTS_SCAN:
                     break
                 login = (comment.user.login or "").lower() if comment.user else ""
                 if login in wanted:
@@ -134,7 +149,7 @@ class GitHubScout:
             body = issue.body or ""
             title = issue.title or ""
             reward_usd = extract_reward_usd(title, body, labels)
-            payout = detect_payout_network(title, body, labels)
+            payout = detect_payout_network(title, strip_opire_boilerplate(body), labels)
             candidate = BountyCandidate(
                 repo_full_name=repo.full_name,
                 issue_number=issue.number,

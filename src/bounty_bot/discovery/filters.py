@@ -56,11 +56,14 @@ _AUTO_CHECK_RE = re.compile(
 )
 
 
-def _strip_opire_boilerplate(text: str) -> str:
+def strip_opire_boilerplate(text: str) -> str:
     """Remove Opire instructional footer and inline <code>/reward 100</code> examples."""
     cleaned = _OPIRE_FOOTER_RE.sub("", text)
     cleaned = _HTML_CODE_TAG_RE.sub("", cleaned)
     return cleaned
+
+
+_strip_opire_boilerplate = strip_opire_boilerplate
 
 
 def extract_reward_usd(
@@ -124,6 +127,14 @@ class FilterEngine:
         self.blocked_repo_patterns = [p.lower() for p in sources.blocked_repo_patterns]
         self.blocked_labels = {lbl.lower() for lbl in sources.blocked_labels}
         self.blocked_keywords = [kw.lower() for kw in sources.blocked_keywords]
+        self.blocked_keyword_res = [
+            (
+                kw.lower(),
+                re.compile(rf"(?<![a-z0-9_]){re.escape(kw.strip().lower())}(?![a-z0-9_])", re.I),
+            )
+            for kw in sources.blocked_keywords
+            if kw.strip()
+        ]
         self.blocked_title_res = [re.compile(p) for p in sources.blocked_title_patterns]
         self.honeypot_res = [re.compile(p) for p in sources.honeypot_patterns]
 
@@ -173,9 +184,8 @@ class FilterEngine:
         if blocked_hit:
             return FilterDecision(False, f"blocked-label:{sorted(blocked_hit)[0]}")
 
-        lowered_text = combined_text.lower()
-        for keyword in self.blocked_keywords:
-            if keyword in lowered_text:
+        for keyword, kw_re in self.blocked_keyword_res:
+            if kw_re.search(combined_text):
                 return FilterDecision(False, f"blocked-keyword:{keyword}")
 
         # Binance-compatible payout guard: auto-reject explicitly unsupported rails/networks.
@@ -221,7 +231,9 @@ class FilterEngine:
             return FilterDecision(False, "zero-bounty-unpaid")
         if any(_ZERO_BOUNTY_LABEL_RE.match(lbl.strip()) for lbl in candidate.labels):
             return FilterDecision(False, "zero-bounty-unpaid")
-        if _ZERO_BOUNTY_TEXT_RE.search(f"{candidate.title}\n{candidate.body[:1000]}"):
+        if _ZERO_BOUNTY_TEXT_RE.search(
+            f"{candidate.title}\n{strip_opire_boilerplate(candidate.body)[:1000]}"
+        ):
             return FilterDecision(False, "zero-bounty-unpaid")
         if candidate.reward_usd is None:
             return FilterDecision(False, "missing-explicit-reward")

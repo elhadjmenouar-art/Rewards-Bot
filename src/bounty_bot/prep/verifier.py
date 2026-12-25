@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -59,6 +60,7 @@ def verify_draft_repo(
     repo_dir: Path,
     changed_files: list[str],
     drafts_dir: Path,
+    draft_files: list[Path] | None = None,
     gitleaks_config: Path | None = None,
     timeout_seconds: int = 180,
 ) -> VerificationResult:
@@ -91,7 +93,18 @@ def verify_draft_repo(
         if not tests_passed:
             notes.append(f"pytest: {msg}")
 
-    gitleaks_passed, gl_msg = scan_with_gitleaks(drafts_dir, config_path=gitleaks_config)
+    if draft_files is not None:
+        existing_files = [p for p in draft_files if p.exists() and p.is_file()]
+        if existing_files:
+            with tempfile.TemporaryDirectory(prefix="gitleaks_draft_") as scan_dir:
+                scan_path = Path(scan_dir)
+                for src in existing_files:
+                    shutil.copy2(src, scan_path / src.name)
+                gitleaks_passed, gl_msg = scan_with_gitleaks(scan_path, config_path=gitleaks_config)
+        else:
+            gitleaks_passed, gl_msg = True, "no-draft-files"
+    else:
+        gitleaks_passed, gl_msg = scan_with_gitleaks(drafts_dir, config_path=gitleaks_config)
     if not gitleaks_passed:
         notes.append(gl_msg)
 

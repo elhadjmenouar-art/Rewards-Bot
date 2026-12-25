@@ -302,3 +302,14 @@ def test_groq_extract_json_object_and_cleanup_protection(tmp_path: Path) -> None
     assert active_patch.exists()
     assert active_meta.exists()
     assert not stale_patch.exists()
+
+
+def test_blocked_keywords_uses_word_boundaries() -> None:
+    engine = _engine()
+    cpp_task = _make_candidate(body="Rewrite module in C++ for speed. Reward: $100")
+    decision = engine.evaluate_preliminary(cpp_task)
+    assert decision.accepted is False
+    assert decision.reason == "blocked-keyword:c++"
+
+    safe_task = _make_candidate(body="Handle abc++ counter edge case in Python. Reward: $100")
+    assert engine.evaluate_preliminary(safe_task).accepted is True

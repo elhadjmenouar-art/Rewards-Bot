@@ -17,16 +17,17 @@ jobs:
 
     steps:
       - name: Checkout repository (full history for gitleaks git)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up uv and Python 3.12
-        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
+          cache-dependency-glob: "**/pyproject.toml"
 
       - name: Install dependencies (with dev tools)
         run: uv sync --extra dev
@@ -44,7 +45,7 @@ jobs:
 
       - name: Gitleaks CLI secret scan (git history + dir, SHA256 verified)
         env:
-          GITLEAKS_VERSION: "8.24.2"
+          GITLEAKS_VERSION: "8.30.1"
         run: |
           set -euo pipefail
           TMP_DIR="$(mktemp -d)"
@@ -60,6 +61,24 @@ jobs:
           tar -xzf "${TMP_DIR}/${TAR_NAME}" -C /usr/local/bin gitleaks
           gitleaks git . --config .gitleaks.toml --no-banner --redact --exit-code 1
           gitleaks dir . --config .gitleaks.toml --no-banner --redact --exit-code 1
+
+      - name: Actionlint workflow syntax & shellcheck audit (SHA256 verified)
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+        run: |
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+          TAR_NAME="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          CHECKSUMS_NAME="actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          BASE_URL="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          curl -fsSL "${BASE_URL}/${TAR_NAME}" -o "${TMP_DIR}/${TAR_NAME}"
+          curl -fsSL "${BASE_URL}/${CHECKSUMS_NAME}" -o "${TMP_DIR}/${CHECKSUMS_NAME}"
+          EXPECTED="$(grep -E "  ${TAR_NAME}$" "${TMP_DIR}/${CHECKSUMS_NAME}")"
+          test -n "${EXPECTED}"
+          (cd "${TMP_DIR}" && printf '%s\n' "${EXPECTED}" | sha256sum -c -)
+          tar -xzf "${TMP_DIR}/${TAR_NAME}" -C /usr/local/bin actionlint
+          actionlint -color
 
       - name: Zizmor workflow security audit
         run: |

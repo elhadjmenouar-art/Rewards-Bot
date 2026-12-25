@@ -63,3 +63,12 @@ def test_mask_wallet_never_exposes_full_address() -> None:
     assert masked == "T9yD...uWwb"
     assert "14Nj9j7x" not in masked
     assert mask_wallet(None) == "غير مُعدّ"
+
+
+def test_wise_english_word_does_not_false_positive() -> None:
+    prose = detect_payout_network("Fix parser", "It is wise to check edge cases. Reward: $50.")
+    assert prose.network == PayoutNetwork.UNKNOWN
+
+    payout = detect_payout_network("Fix parser", "Paid via Wise transfer after merge.")
+    assert payout.network == PayoutNetwork.UNSUPPORTED
+    assert "Stripe/Fiat" in payout.conflicting_networks

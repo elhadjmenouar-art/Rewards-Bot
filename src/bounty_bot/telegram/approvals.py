@@ -165,6 +165,7 @@ def format_approval_card(
         f"الملفات: {files_str}",
         (
             f"الفحص: Lint={_check_mark(draft.lint_passed)} | "
+            f"Bandit={_check_mark(draft.bandit_passed)} | "
             f"Tests={_check_mark(draft.tests_passed)} | "
             f"Secrets={_check_mark(draft.secret_scan_passed)}"
         ),
