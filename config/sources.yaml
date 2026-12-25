@@ -44,7 +44,7 @@ sources:
       - "MEMBER"
       - "COLLABORATOR"
     queries:
-      - 'is:issue is:open no:assignee label:"bounty" "reward" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty" -proposal -translation -i18n -localization'
+      - 'is:issue is:open no:assignee label:"bounty" "reward" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
 
   crypto_stablecoin_bounties:
     enabled: true
@@ -58,8 +58,12 @@ sources:
       - "algora-pbc[bot]"
       - "opire-bot[bot]"
     queries:
-      - 'is:issue is:open no:assignee label:"bounty" ("USDC" OR "USDT") -proposal -translation -i18n -localization -in:title "Bounty Proposal" archived:false'
-      - 'is:issue is:open no:assignee ("/bounty" OR "bounty:") ("polygon" OR "bep20" OR "trc20" OR "solana" OR "base" OR "arbitrum") -proposal -translation -i18n -localization archived:false'
+      - 'is:issue is:open no:assignee label:"bounty" "USDC" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
+      - 'is:issue is:open no:assignee label:"bounty" "USDT" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
+      - 'is:issue is:open no:assignee label:"bounty" "polygon" archived:false -label:"zero-bounty" -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "solana" archived:false -label:"zero-bounty" -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "arbitrum" archived:false -label:"zero-bounty" -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "bep20" archived:false -label:"zero-bounty" -label:"$0"'
 
   polar:
     enabled: false  # Opt-in only
