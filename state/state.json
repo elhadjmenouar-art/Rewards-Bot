@@ -41,8 +41,8 @@
     "HiveForensics-AI/knolo-core#294": {
       "issue_key": "HiveForensics-AI/knolo-core#294",
       "status": "rejected",
-      "updated_at": "2026-12-26T21:51:08+00:00",
-      "last_checked_at": "2026-12-26T21:54:04.236690+00:00",
+      "updated_at": "2026-12-27T05:45:54+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819041+00:00",
       "source": "opire",
       "reward_usd": 400.0,
       "payout_network": "UNSUPPORTED",
@@ -389,8 +389,8 @@
     "hans1177/jaewoon-games#20742": {
       "issue_key": "hans1177/jaewoon-games#20742",
       "status": "rejected",
-      "updated_at": "2026-12-26T21:48:09+00:00",
-      "last_checked_at": "2026-12-26T21:54:04.236773+00:00",
+      "updated_at": "2026-12-27T05:48:35+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819031+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
@@ -665,13 +665,13 @@
     "Solizardking/crust-svm#6": {
       "issue_key": "Solizardking/crust-svm#6",
       "status": "rejected",
-      "updated_at": "2026-12-25T16:28:48+00:00",
-      "last_checked_at": "2026-12-25T17:13:30.911066+00:00",
+      "updated_at": "2026-12-27T03:09:32+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819194+00:00",
       "source": "official_repo_bounty",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
       "feasibility_score": 0.0,
-      "reason": "low-stars:10",
+      "reason": "low-stars:12",
       "pr_url": null
     },
     "Solizardking/crust-svm#3": {
@@ -701,8 +701,8 @@
     "siccfo/sic-escrow#111": {
       "issue_key": "siccfo/sic-escrow#111",
       "status": "rejected",
-      "updated_at": "2026-12-26T21:27:09+00:00",
-      "last_checked_at": "2026-12-26T21:54:04.236794+00:00",
+      "updated_at": "2026-12-27T04:31:25+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819144+00:00",
       "source": "official_repo_bounty",
       "reward_usd": 25.0,
       "payout_network": "BASE",
@@ -1181,9 +1181,9 @@
     "hanzoai/research#6": {
       "issue_key": "hanzoai/research#6",
       "status": "rejected",
-      "updated_at": "2026-12-26T08:14:09+00:00",
-      "last_checked_at": "2026-12-26T13:09:04.190357+00:00",
-      "source": "official_repo_bounty",
+      "updated_at": "2026-12-27T05:42:12+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819122+00:00",
+      "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
       "feasibility_score": 0.0,
@@ -2213,13 +2213,13 @@
     "XHToken/spark-ace-harness#7": {
       "issue_key": "XHToken/spark-ace-harness#7",
       "status": "rejected",
-      "updated_at": "2026-12-26T19:09:51+00:00",
-      "last_checked_at": "2026-12-26T21:54:04.236902+00:00",
+      "updated_at": "2026-12-27T04:59:15+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819247+00:00",
       "source": "crypto_stablecoin_bounties",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
       "feasibility_score": 0.0,
-      "reason": "high-comments:67",
+      "reason": "high-comments:69",
       "pr_url": null
     },
     "hanzoai/research#7": {
@@ -2345,8 +2345,8 @@
     "riverside-pirates/shipyard#23": {
       "issue_key": "riverside-pirates/shipyard#23",
       "status": "rejected",
-      "updated_at": "2026-12-25T18:04:07+00:00",
-      "last_checked_at": "2026-12-25T22:58:59.854003+00:00",
+      "updated_at": "2026-12-27T02:02:29+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819230+00:00",
       "source": "official_repo_bounty",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
@@ -2873,8 +2873,8 @@
     "nobosslab/quietbill#3": {
       "issue_key": "nobosslab/quietbill#3",
       "status": "rejected",
-      "updated_at": "2026-12-26T05:54:53+00:00",
-      "last_checked_at": "2026-12-26T05:57:25.316180+00:00",
+      "updated_at": "2026-12-27T05:47:16+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819010+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "BEP20",
@@ -3065,13 +3065,13 @@
     "1337isnot1337/solved-conjectures#156": {
       "issue_key": "1337isnot1337/solved-conjectures#156",
       "status": "rejected",
-      "updated_at": "2026-12-26T13:05:41+00:00",
-      "last_checked_at": "2026-12-26T13:09:04.190234+00:00",
+      "updated_at": "2026-12-27T05:43:27+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819099+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
       "feasibility_score": 0.0,
-      "reason": "high-comments:1488",
+      "reason": "high-comments:1573",
       "pr_url": null
     },
     "e2b-dev/E2B#2337": {
@@ -3553,6 +3553,294 @@
       "feasibility_score": 0.0,
       "reason": "blocked-mirror-repo:bounty-board",
       "pr_url": null
+    },
+    "Solizardking/Crust#825": {
+      "issue_key": "Solizardking/Crust#825",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:48:38+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.818977+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "telegraphprotocol/bounties#202": {
+      "issue_key": "telegraphprotocol/bounties#202",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:46:50+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819022+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "high-comments:415",
+      "pr_url": null
+    },
+    "MinervaQuantum/minerva#173": {
+      "issue_key": "MinervaQuantum/minerva#173",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:45:33+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819050+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:3",
+      "pr_url": null
+    },
+    "Smarter-Software-PIQ/Smarter-Poker-Club-Arena#11599": {
+      "issue_key": "Smarter-Software-PIQ/Smarter-Poker-Club-Arena#11599",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:45:25+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819057+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "trevorism/billing#25": {
+      "issue_key": "trevorism/billing#25",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:45:18+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819064+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "SkroxiousDM/SyntycheSRD#44": {
+      "issue_key": "SkroxiousDM/SyntycheSRD#44",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:44:36+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819071+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "Bx1-dev/bounty-board#158": {
+      "issue_key": "Bx1-dev/bounty-board#158",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:43:32+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819091+00:00",
+      "source": "opire",
+      "reward_usd": 250.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "blocked-mirror-repo:bounty-board",
+      "pr_url": null
+    },
+    "telegraphprotocol/bounties#197": {
+      "issue_key": "telegraphprotocol/bounties#197",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:43:15+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819107+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "high-comments:250",
+      "pr_url": null
+    },
+    "Bx1-dev/bounty-board#157": {
+      "issue_key": "Bx1-dev/bounty-board#157",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:42:19+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819115+00:00",
+      "source": "opire",
+      "reward_usd": 250.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "blocked-mirror-repo:bounty-board",
+      "pr_url": null
+    },
+    "Bx1-dev/bounty-board#156": {
+      "issue_key": "Bx1-dev/bounty-board#156",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:41:05+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819130+00:00",
+      "source": "opire",
+      "reward_usd": 150.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "blocked-mirror-repo:bounty-board",
+      "pr_url": null
+    },
+    "Solizardking/Crust#816": {
+      "issue_key": "Solizardking/Crust#816",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:06:00+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819137+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Solizardking/Crust#811": {
+      "issue_key": "Solizardking/Crust#811",
+      "status": "rejected",
+      "updated_at": "2026-12-27T03:59:51+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819151+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "alfrexo95/bounty-bot#150": {
+      "issue_key": "alfrexo95/bounty-bot#150",
+      "status": "rejected",
+      "updated_at": "2026-12-27T03:59:32+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819158+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:1",
+      "pr_url": null
+    },
+    "Solizardking/Crust#812": {
+      "issue_key": "Solizardking/Crust#812",
+      "status": "rejected",
+      "updated_at": "2026-12-27T03:33:13+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819165+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Solizardking/Crust#815": {
+      "issue_key": "Solizardking/Crust#815",
+      "status": "rejected",
+      "updated_at": "2026-12-27T03:32:58+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819174+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Solizardking/Crust#814": {
+      "issue_key": "Solizardking/Crust#814",
+      "status": "rejected",
+      "updated_at": "2026-12-27T03:32:49+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819181+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Solizardking/Crust#813": {
+      "issue_key": "Solizardking/Crust#813",
+      "status": "rejected",
+      "updated_at": "2026-12-27T03:32:11+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819187+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "alwaystrueio/devx-bounties#23": {
+      "issue_key": "alwaystrueio/devx-bounties#23",
+      "status": "rejected",
+      "updated_at": "2026-12-27T02:58:35+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819202+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": 3500.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "alwaystrueio/devx-bounties#24": {
+      "issue_key": "alwaystrueio/devx-bounties#24",
+      "status": "rejected",
+      "updated_at": "2026-12-27T02:58:19+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819209+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": 3000.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "alwaystrueio/devx-bounties#25": {
+      "issue_key": "alwaystrueio/devx-bounties#25",
+      "status": "rejected",
+      "updated_at": "2026-12-27T02:58:01+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819216+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": 6000.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "alwaystrueio/devx-bounties#26": {
+      "issue_key": "alwaystrueio/devx-bounties#26",
+      "status": "rejected",
+      "updated_at": "2026-12-27T02:57:27+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819223+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": 5000.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "Solizardking/Crust#820": {
+      "issue_key": "Solizardking/Crust#820",
+      "status": "rejected",
+      "updated_at": "2026-12-27T05:39:41+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819241+00:00",
+      "source": "crypto_stablecoin_bounties",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "zhangjiayang6835-cyber/bounty-plaza#4590": {
+      "issue_key": "zhangjiayang6835-cyber/bounty-plaza#4590",
+      "status": "rejected",
+      "updated_at": "2026-12-27T01:56:09+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819255+00:00",
+      "source": "crypto_stablecoin_bounties",
+      "reward_usd": 25.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "blocked-mirror-repo:bounty-plaza",
+      "pr_url": null
+    },
+    "Directcode2/floky-board#119": {
+      "issue_key": "Directcode2/floky-board#119",
+      "status": "rejected",
+      "updated_at": "2026-12-27T00:28:05+00:00",
+      "last_checked_at": "2026-12-27T05:50:16.819262+00:00",
+      "source": "crypto_stablecoin_bounties",
+      "reward_usd": 20000.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
     }
   },
   "pending_approvals": {
@@ -3578,10 +3866,10 @@
     "date": "",
     "requests": 0
   },
-  "last_scout_run": "2026-12-26T21:54:04.308300+00:00",
+  "last_scout_run": "2026-12-27T05:50:16.893419+00:00",
   "last_poll_run": "2026-12-25T10:14:02.031345+00:00",
   "last_scout_summary": {
-    "raw_total": 87,
+    "raw_total": 79,
     "passed_total": 0,
     "shortlisted_total": 0,
     "cards_sent": 0,
@@ -3589,14 +3877,14 @@
     "source_raw": {
       "opire": 30,
       "algora_verified_orgs": 1,
-      "official_repo_bounty": 15,
-      "crypto_stablecoin_bounties": 41
+      "official_repo_bounty": 14,
+      "crypto_stablecoin_bounties": 34
     },
     "source_skipped_seen": {
       "opire": 15,
       "algora_verified_orgs": 1,
       "official_repo_bounty": 0,
-      "crypto_stablecoin_bounties": 38
+      "crypto_stablecoin_bounties": 30
     },
     "source_passed": {
       "opire": 0,
@@ -3606,11 +3894,11 @@
     },
     "rate_limited_sources": [],
     "top_reasons": {
-      "blocked-mirror-repo:bounty-plaza": 8,
-      "low-stars:0": 6,
-      "low-stars:1": 2,
-      "unsupported-payout-rail:Stripe/Fiat": 2,
-      "unsupported-language:Rust": 2
+      "low-stars:0": 11,
+      "missing-explicit-reward": 8,
+      "blocked-mirror-repo:bounty-board": 3,
+      "high-comments:415": 1,
+      "unsupported-payout-rail:Stripe/Fiat": 1
     },
     "groq_remaining_today": 60
   }
