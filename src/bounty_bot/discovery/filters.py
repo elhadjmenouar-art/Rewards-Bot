@@ -55,6 +55,17 @@ _AUTO_CHECK_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Narrow dangerous private-key requests (allows benign contextual mentions in MCP/security docs).
+_DANGEROUS_PRIVATE_KEY_RE = re.compile(
+    r"(?:"
+    r"\b(?:export|leak|dump|extract|hard[-_\s]?cod\w*|embed|commit|paste|share|send|"
+    r"steal|expose|print|log|exfiltrat\w*|upload|reveal)\b.{0,30}\bprivate\s+keys?\b"
+    r"|\bprivate\s+keys?\b.{0,24}\b(?:export|leak|dump|hard[-_\s]?cod\w*|exfiltrat\w*|"
+    r"expos\w*|commit\w*|steal|stolen|in\s+plaintext|in\s+source|in\s+code|in\s+repo)\b"
+    r")",
+    re.IGNORECASE | re.DOTALL,
+)
+
 
 def strip_opire_boilerplate(text: str) -> str:
     """Remove Opire instructional footer and inline <code>/reward 100</code> examples."""
@@ -188,6 +199,9 @@ class FilterEngine:
             if kw_re.search(combined_text):
                 return FilterDecision(False, f"blocked-keyword:{keyword}")
 
+        if _DANGEROUS_PRIVATE_KEY_RE.search(combined_text):
+            return FilterDecision(False, "blocked-keyword:private key")
+
         # Binance-compatible payout guard: auto-reject explicitly unsupported rails/networks.
         if candidate.payout is not None and candidate.payout.network == PayoutNetwork.UNSUPPORTED:
             rails = ",".join(candidate.payout.conflicting_networks) or "unsupported"
@@ -210,7 +224,12 @@ class FilterEngine:
             if inactive_days > self.thresholds.max_repo_inactive_days:
                 return FilterDecision(False, f"repo-inactive:{inactive_days}d")
 
-        if candidate.comments_count > self.thresholds.max_comments:
+        comment_limit = (
+            self.thresholds.max_comments_active_repo
+            if candidate.repo_stars >= self.thresholds.min_non_bot_repo_stars
+            else self.thresholds.max_comments
+        )
+        if candidate.comments_count > comment_limit:
             return FilterDecision(False, f"high-comments:{candidate.comments_count}")
 
         normalized_lang = self.normalize_language(

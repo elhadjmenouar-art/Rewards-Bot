@@ -358,3 +358,31 @@ def test_quality_gates_enforce_author_association_stars_and_proposal_block() -> 
         competing_prs_count=1,
     )
     assert engine.evaluate(clean_non_bot).accepted is True
+
+
+def test_private_key_context_and_active_repo_comments() -> None:
+    engine = _engine()
+
+    dangerous_export = _make_candidate(
+        body="Add endpoint to export private key in JSON. Reward: $50"
+    )
+    assert engine.evaluate_preliminary(dangerous_export).reason == "blocked-keyword:private key"
+
+    dangerous_hardcode = _make_candidate(
+        body="Hardcode private key in config.py for tests. Reward: $50"
+    )
+    assert engine.evaluate_preliminary(dangerous_hardcode).reason == "blocked-keyword:private key"
+
+    benign_context = _make_candidate(
+        body="Integrate escrow MCP without ever storing a private key. Reward: $50"
+    )
+    assert engine.evaluate_preliminary(benign_context).accepted is True
+
+    active_repo_ok = _make_candidate(repo_stars=120, comments_count=30)
+    assert engine.evaluate_preliminary(active_repo_ok).accepted is True
+
+    active_repo_too_noisy = _make_candidate(repo_stars=120, comments_count=36)
+    assert engine.evaluate_preliminary(active_repo_too_noisy).reason == "high-comments:36"
+
+    small_repo_noisy = _make_candidate(repo_stars=25, comments_count=25)
+    assert engine.evaluate_preliminary(small_repo_noisy).reason == "high-comments:25"

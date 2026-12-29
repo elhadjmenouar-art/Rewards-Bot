@@ -102,6 +102,31 @@ class FeasibilityScorer:
         )
         return round(min(100.0, max(0.0, total)), 1)
 
+    def rank_with_dropped(
+        self,
+        candidates: list[BountyCandidate],
+        *,
+        limit: int | None = None,
+        now: datetime | None = None,
+    ) -> tuple[list[BountyCandidate], list[tuple[BountyCandidate, str]]]:
+        """Score, split into shortlisted vs. dropped items (with exact reason)."""
+        max_items = limit if limit is not None else self.scoring.groq.max_candidates_per_run
+        eligible: list[BountyCandidate] = []
+        dropped: list[tuple[BountyCandidate, str]] = []
+        for candidate in candidates:
+            value = self.score(candidate, now=now)
+            candidate.feasibility_score = value
+            if value >= self.thresholds.min_feasibility_score:
+                eligible.append(candidate)
+            else:
+                dropped.append((candidate, f"low-feasibility-score:{value:.1f}"))
+
+        eligible.sort(key=lambda c: (c.feasibility_score, c.reward_usd or 0.0), reverse=True)
+        shortlisted = eligible[:max_items]
+        for overflow in eligible[max_items:]:
+            dropped.append((overflow, "shortlist-cap"))
+        return shortlisted, dropped
+
     def rank(
         self,
         candidates: list[BountyCandidate],
@@ -110,13 +135,5 @@ class FeasibilityScorer:
         now: datetime | None = None,
     ) -> list[BountyCandidate]:
         """Score, filter by min_feasibility_score, and sort descending."""
-        max_items = limit if limit is not None else self.scoring.groq.max_candidates_per_run
-        scored: list[BountyCandidate] = []
-        for candidate in candidates:
-            value = self.score(candidate, now=now)
-            candidate.feasibility_score = value
-            if value >= self.thresholds.min_feasibility_score:
-                scored.append(candidate)
-
-        scored.sort(key=lambda c: (c.feasibility_score, c.reward_usd or 0.0), reverse=True)
-        return scored[:max_items]
+        shortlisted, _ = self.rank_with_dropped(candidates, limit=limit, now=now)
+        return shortlisted

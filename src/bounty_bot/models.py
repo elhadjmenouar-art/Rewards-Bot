@@ -108,6 +108,8 @@ class DraftPR(BaseModel):
     lint_passed: bool | None = None
     bandit_passed: bool | None = None
     typecheck_passed: bool | None = None
+    security_scan_passed: bool | None = None
+    links_passed: bool | None = None
     git_apply_passed: bool | None = None
     secret_scan_passed: bool = False
     summary: str = ""

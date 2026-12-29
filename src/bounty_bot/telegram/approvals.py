@@ -185,6 +185,10 @@ def format_approval_card(
     ]
     if draft.typecheck_passed is not None:
         checks_parts.append(f"Types {_check_icon(draft.typecheck_passed)}")
+    if draft.security_scan_passed is not None:
+        checks_parts.append(f"Opengrep {_check_icon(draft.security_scan_passed)}")
+    if draft.links_passed is not None:
+        checks_parts.append(f"Links {_check_icon(draft.links_passed)}")
     checks_line = " | ".join(checks_parts)
 
     mode_note = (

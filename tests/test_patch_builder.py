@@ -209,3 +209,15 @@ def test_build_draft_patch_compact_search_replace_and_ambiguity_guard(tmp_path: 
             repo_dir=repo_dir,
             drafts_dir=drafts_dir,
         )
+
+
+def test_format_pr_body_template() -> None:
+    from bounty_bot.ai.prompt_rules import format_pr_body
+
+    cand = _candidate()
+    formatted = format_pr_body("Fix edge case in parser.", cand, ["src/parser.py"])
+    assert "## Summary" in formatted
+    assert "## Changes" in formatted
+    assert "- `src/parser.py`" in formatted
+    assert "## Verification" in formatted
+    assert f"Fixes #{cand.issue_number}" in formatted

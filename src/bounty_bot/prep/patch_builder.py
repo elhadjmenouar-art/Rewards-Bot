@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 from bounty_bot.ai.groq_client import FileEdit, TriageDraft
+from bounty_bot.ai.prompt_rules import format_pr_body
 from bounty_bot.models import BountyCandidate, DraftPR
 from bounty_bot.security.secret_guard import assert_safe_for_output
 
@@ -223,9 +224,11 @@ def build_draft_patch(
         target_path.write_text(content, encoding="utf-8", newline="")
 
     pr_title = (triage.pr_title or f"fix: address #{candidate.issue_number}").strip()
-    pr_body = (
-        triage.pr_body.strip()
-        or f"Draft fix prepared for #{candidate.issue_number}: {triage.summary}"
+    pr_body = format_pr_body(
+        triage.pr_body,
+        candidate,
+        changed_files,
+        summary=triage.summary,
     )
 
     # Never save secrets or unapproved wallets in drafts/.

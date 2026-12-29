@@ -62,6 +62,7 @@ class ThresholdsConfig(BaseModel):
     max_competing_prs: int = Field(ge=0)
     max_non_bot_competing_prs: int = Field(default=1, ge=0)
     max_comments: int = Field(ge=0)
+    max_comments_active_repo: int = Field(default=35, ge=0)
     min_reward_usd: float = Field(ge=0)
     min_feasibility_score: float = Field(ge=0, le=100)
     max_draft_files: int = Field(gt=0)

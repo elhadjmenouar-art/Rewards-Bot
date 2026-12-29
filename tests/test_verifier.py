@@ -70,15 +70,21 @@ def test_verify_draft_repo_captures_bandit_and_lint_results(tmp_path: Path) -> N
     drafts_dir.mkdir()
     (repo_dir / "app.py").write_text("x = 1\n", encoding="utf-8")
 
-    def fake_run_tool(cmd: list[str], cwd: Path, timeout_seconds: int) -> tuple[bool, str]:
+    def fake_run_tool(
+        cmd: list[str], cwd: Path, timeout_seconds: int
+    ) -> tuple[bool, int | None, str]:
         _ = (cwd, timeout_seconds)
         if cmd[0] == "ruff":
-            return True, ""
+            return True, 0, ""
         if cmd[0] == "bandit":
-            return False, "B101 detected"
+            return False, 1, "B101 detected"
+        if cmd[0] == "opengrep":
+            return True, 0, ""
+        if cmd[0] == "ty":
+            return True, 0, ""
         if cmd[0] == "pytest":
-            return True, "1 passed"
-        return False, "unexpected"
+            return True, 0, "1 passed"
+        return False, 2, "unexpected"
 
     with (
         patch("bounty_bot.prep.verifier.shutil.which", return_value="/usr/bin/tool"),
@@ -93,6 +99,7 @@ def test_verify_draft_repo_captures_bandit_and_lint_results(tmp_path: Path) -> N
 
     assert result.lint_passed is True
     assert result.bandit_passed is False
+    assert result.security_scan_passed is True
     assert result.tests_passed is True
     assert result.gitleaks_passed is True
     assert any("bandit:" in note for note in result.notes)
@@ -109,10 +116,12 @@ def test_verify_draft_repo_runs_js_and_ts_checks(tmp_path: Path) -> None:
 
     commands_seen: list[list[str]] = []
 
-    def fake_run_tool(cmd: list[str], cwd: Path, timeout_seconds: int) -> tuple[bool, str]:
+    def fake_run_tool(
+        cmd: list[str], cwd: Path, timeout_seconds: int
+    ) -> tuple[bool, int | None, str]:
         _ = (cwd, timeout_seconds)
         commands_seen.append(cmd)
-        return True, ""
+        return True, 0, ""
 
     def fake_which(name: str) -> str | None:
         return f"/usr/bin/{name}" if name in {"node", "tsc"} else None
@@ -132,3 +141,45 @@ def test_verify_draft_repo_runs_js_and_ts_checks(tmp_path: Path) -> None:
     assert result.typecheck_passed is True
     assert ["node", "--check", "index.js"] in commands_seen
     assert ["/usr/bin/tsc", "--noEmit"] in commands_seen
+
+
+def test_verify_draft_repo_runs_biome_opengrep_and_lychee(tmp_path: Path) -> None:
+    repo_dir = tmp_path / "repo"
+    drafts_dir = tmp_path / "drafts"
+    repo_dir.mkdir()
+    drafts_dir.mkdir()
+    (repo_dir / "app.ts").write_text("export const ok: number = 1;\n", encoding="utf-8")
+    (repo_dir / "README.md").write_text("# Demo\nhttps://example.com\n", encoding="utf-8")
+
+    commands_seen: list[list[str]] = []
+
+    def fake_run_tool(
+        cmd: list[str], cwd: Path, timeout_seconds: int
+    ) -> tuple[bool, int | None, str]:
+        _ = (cwd, timeout_seconds)
+        commands_seen.append(cmd)
+        if cmd[0].endswith("opengrep"):
+            return False, 2, "failed to download rules from registry"
+        return True, 0, ""
+
+    def fake_which(name: str) -> str | None:
+        return f"/usr/bin/{name}" if name in {"biome", "opengrep", "lychee"} else None
+
+    with (
+        patch("bounty_bot.prep.verifier.shutil.which", side_effect=fake_which),
+        patch("bounty_bot.prep.verifier._run_tool", side_effect=fake_run_tool),
+        patch("bounty_bot.prep.verifier.scan_with_gitleaks", return_value=(True, "ok")),
+    ):
+        result = verify_draft_repo(
+            repo_dir=repo_dir,
+            changed_files=["app.ts", "README.md"],
+            drafts_dir=drafts_dir,
+        )
+
+    assert result.lint_passed is True
+    assert result.links_passed is True
+    # Offline rule-fetch failure skips cleanly instead of false-blocking valid drafts.
+    assert result.security_scan_passed is None
+    assert any(cmd[0] == "biome" for cmd in commands_seen)
+    assert any(cmd[0] == "lychee" for cmd in commands_seen)
+    assert any("opengrep-skipped:" in note for note in result.notes)

@@ -146,7 +146,21 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
         source_passed[candidate.source] = source_passed.get(candidate.source, 0) + 1
         accepted.append(candidate)
 
-    shortlist = scorer.rank(accepted)
+    shortlist, score_dropped = scorer.rank_with_dropped(accepted)
+    for candidate, reason in score_dropped:
+        reason_counter[reason] += 1
+        store.upsert_issue(
+            issue_key=candidate.issue_key,
+            status=IssueStatus.REJECTED,
+            updated_at=candidate.updated_at.isoformat(),
+            source=candidate.source,
+            reward_usd=candidate.reward_usd,
+            payout_network=(
+                candidate.payout.network if candidate.payout else PayoutNetwork.UNKNOWN
+            ),
+            feasibility_score=candidate.feasibility_score,
+            reason=reason,
+        )
     raw_total = sum(source_raw.values())
     cards_sent = 0
     summary_sent = False
@@ -303,6 +317,8 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                 draft.tests_passed = verification.tests_passed
                 draft.bandit_passed = verification.bandit_passed
                 draft.typecheck_passed = verification.typecheck_passed
+                draft.security_scan_passed = verification.security_scan_passed
+                draft.links_passed = verification.links_passed
                 draft.secret_scan_passed = verification.gitleaks_passed
                 if not verification.gitleaks_passed:
                     patch_file.unlink(missing_ok=True)

@@ -89,3 +89,17 @@ jobs:
       - name: Zizmor workflow security audit
         run: |
           uvx zizmor --offline --persona=regular .github/workflows
+
+      - name: OSV-Scanner dependency security audit (SHA256 verified)
+        env:
+          OSV_VERSION: "2.8.1"
+          OSV_SHA256: "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f"
+        run: |
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+          curl -fsSL "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64" -o "${TMP_DIR}/osv-scanner"
+          printf '%s  %s\n' "${OSV_SHA256}" "${TMP_DIR}/osv-scanner" | sha256sum -c -
+          install -m 0755 "${TMP_DIR}/osv-scanner" /usr/local/bin/osv-scanner
+          uv pip compile pyproject.toml --quiet -o "${TMP_DIR}/requirements.txt"
+          osv-scanner scan source -L "${TMP_DIR}/requirements.txt"

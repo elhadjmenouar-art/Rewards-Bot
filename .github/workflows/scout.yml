@@ -69,6 +69,32 @@ jobs:
           tar -xzf "${TMP_DIR}/${TAR_NAME}" -C /usr/local/bin gitleaks
           gitleaks version
 
+      - name: Install Biome, Opengrep, and Lychee (SHA256 verified)
+        env:
+          BIOME_VERSION: "2.6.12"
+          BIOME_SHA256: "d28f1c467655b1e1dd0a90e3459d6f954c50a9e9f463838042fd82ddb2dee400"
+          OPENGREP_VERSION: "2.2.0"
+          OPENGREP_SHA256: "c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74"
+          LYCHEE_VERSION: "0.25.0"
+          LYCHEE_SHA256: "740b9737c542a8fb3f78e1c56542b72963b510c7183c2af15730d6f050d6481f"
+        run: |
+          set -euo pipefail
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+          curl -fsSL "https://github.com/biomejs/biome/releases/download/%40biomejs%2Fbiome%40${BIOME_VERSION}/biome-linux-x64" -o "${TMP_DIR}/biome"
+          printf '%s  %s\n' "${BIOME_SHA256}" "${TMP_DIR}/biome" | sha256sum -c -
+          install -m 0755 "${TMP_DIR}/biome" /usr/local/bin/biome
+          curl -fsSL "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/opengrep_linux_x86" -o "${TMP_DIR}/opengrep"
+          printf '%s  %s\n' "${OPENGREP_SHA256}" "${TMP_DIR}/opengrep" | sha256sum -c -
+          install -m 0755 "${TMP_DIR}/opengrep" /usr/local/bin/opengrep
+          curl -fsSL "https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz" -o "${TMP_DIR}/lychee.tar.gz"
+          printf '%s  %s\n' "${LYCHEE_SHA256}" "${TMP_DIR}/lychee.tar.gz" | sha256sum -c -
+          tar -xzf "${TMP_DIR}/lychee.tar.gz" -C /usr/local/bin lychee
+          chmod 0755 /usr/local/bin/lychee
+          biome --version
+          opengrep --version
+          lychee --version
+
       - name: Run bounty scout (NO Auto-Submit)
         run: uv run bounty-bot scout
 

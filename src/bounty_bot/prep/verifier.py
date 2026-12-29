@@ -1,4 +1,4 @@
-"""Sandboxed verification (ruff, bandit, ty, node, tsc, pytest, gitleaks) with scrubbed env."""
+"""Sandboxed verification (ruff, biome, bandit, opengrep, ty, tsc, lychee, pytest, gitleaks)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ class VerificationResult:
     bandit_passed: bool | None
     gitleaks_passed: bool
     typecheck_passed: bool | None = None
+    security_scan_passed: bool | None = None
+    links_passed: bool | None = None
     notes: tuple[str, ...] = ()
 
 
@@ -36,7 +38,7 @@ def _clean_env(sandbox_dir: Path) -> dict[str, str]:
     }
 
 
-def _run_tool(cmd: list[str], cwd: Path, timeout_seconds: int) -> tuple[bool, str]:
+def _run_tool(cmd: list[str], cwd: Path, timeout_seconds: int) -> tuple[bool, int | None, str]:
     try:
         completed = subprocess.run(  # noqa: S603
             cmd,
@@ -49,11 +51,11 @@ def _run_tool(cmd: list[str], cwd: Path, timeout_seconds: int) -> tuple[bool, st
         )
         ok = completed.returncode == 0
         msg = (completed.stdout + "\n" + completed.stderr).strip()[:300]
-        return ok, msg
+        return ok, completed.returncode, msg
     except subprocess.TimeoutExpired:
-        return False, f"timeout after {timeout_seconds}s"
+        return False, None, f"timeout after {timeout_seconds}s"
     except OSError as exc:
-        return False, str(exc)
+        return False, None, str(exc)
 
 
 def _find_tsc(repo_dir: Path) -> str | None:
@@ -61,6 +63,39 @@ def _find_tsc(repo_dir: Path) -> str | None:
     if local_tsc.exists():
         return str(local_tsc)
     return shutil.which("tsc")
+
+
+def _run_opengrep(
+    opengrep_bin: str,
+    code_files: list[str],
+    repo_dir: Path,
+    timeout_seconds: int,
+) -> tuple[bool | None, str | None]:
+    """Run Opengrep multi-language scan; return None if offline rule registry is unreachable."""
+    ok, rc, msg = _run_tool(
+        [
+            opengrep_bin,
+            "scan",
+            "--config",
+            "p/default",
+            "--quiet",
+            "--error",
+            "--metrics=off",
+            "--no-git-ignore",
+            *code_files,
+        ],
+        repo_dir,
+        min(90, timeout_seconds),
+    )
+    if ok:
+        return True, None
+    msg_low = msg.lower()
+    if rc != 1 and any(
+        hint in msg_low
+        for hint in ("failed to download", "network", "connection", "resolve", "registry")
+    ):
+        return None, f"opengrep-skipped: {msg[:120]}"
+    return False, f"opengrep: {msg}"
 
 
 def verify_draft_repo(
@@ -72,25 +107,36 @@ def verify_draft_repo(
     gitleaks_config: Path | None = None,
     timeout_seconds: int = 180,
 ) -> VerificationResult:
-    """Run static checks, type checks, and unit tests without exposing any runtime secrets."""
+    """Run static checks, type checks, security scans, link checks, and unit tests safely."""
     notes: list[str] = []
     py_files = [f for f in changed_files if f.endswith(".py") and (repo_dir / f).exists()]
     js_files = [
         f for f in changed_files if f.endswith((".js", ".mjs", ".cjs")) and (repo_dir / f).exists()
     ]
     ts_files = [f for f in changed_files if f.endswith((".ts", ".tsx")) and (repo_dir / f).exists()]
+    web_files = js_files + ts_files
+    md_files = [f for f in changed_files if f.endswith((".md", ".mdx")) and (repo_dir / f).exists()]
+    code_files = py_files + web_files
 
     lint_passed: bool | None = None
     if py_files and shutil.which("ruff"):
-        lint_passed, msg = _run_tool(
+        lint_passed, _, msg = _run_tool(
             ["ruff", "check", *py_files], repo_dir, min(60, timeout_seconds)
         )
         if not lint_passed:
             notes.append(f"ruff: {msg}")
+    elif web_files and shutil.which("biome"):
+        lint_passed, _, msg = _run_tool(
+            ["biome", "check", "--no-errors-on-unmatched", *web_files],
+            repo_dir,
+            min(60, timeout_seconds),
+        )
+        if not lint_passed:
+            notes.append(f"biome: {msg}")
     elif js_files and shutil.which("node"):
         js_ok = True
         for js_file in js_files:
-            ok, msg = _run_tool(["node", "--check", js_file], repo_dir, min(30, timeout_seconds))
+            ok, _, msg = _run_tool(["node", "--check", js_file], repo_dir, min(30, timeout_seconds))
             if not ok:
                 js_ok = False
                 notes.append(f"node --check {js_file}: {msg}")
@@ -98,7 +144,7 @@ def verify_draft_repo(
 
     bandit_passed: bool | None = None
     if py_files and shutil.which("bandit"):
-        bandit_passed, msg = _run_tool(
+        bandit_passed, _, msg = _run_tool(
             ["bandit", "-q", "-ll", *py_files],
             repo_dir,
             min(60, timeout_seconds),
@@ -106,9 +152,18 @@ def verify_draft_repo(
         if not bandit_passed:
             notes.append(f"bandit: {msg}")
 
+    security_scan_passed: bool | None = None
+    opengrep_bin = shutil.which("opengrep")
+    if code_files and opengrep_bin:
+        security_scan_passed, og_note = _run_opengrep(
+            opengrep_bin, code_files, repo_dir, timeout_seconds
+        )
+        if og_note:
+            notes.append(og_note)
+
     typecheck_passed: bool | None = None
     if py_files and shutil.which("ty"):
-        typecheck_passed, msg = _run_tool(
+        typecheck_passed, _, msg = _run_tool(
             ["ty", "check", *py_files], repo_dir, min(60, timeout_seconds)
         )
         if not typecheck_passed:
@@ -116,16 +171,36 @@ def verify_draft_repo(
     elif ts_files and (repo_dir / "tsconfig.json").exists():
         tsc_bin = _find_tsc(repo_dir)
         if tsc_bin:
-            typecheck_passed, msg = _run_tool(
+            typecheck_passed, _, msg = _run_tool(
                 [tsc_bin, "--noEmit"], repo_dir, min(90, timeout_seconds)
             )
             if not typecheck_passed:
                 notes.append(f"tsc: {msg}")
 
+    links_passed: bool | None = None
+    if md_files and shutil.which("lychee"):
+        links_passed, _, msg = _run_tool(
+            [
+                "lychee",
+                "--no-progress",
+                "--accept",
+                "200..=299,403,429",
+                "--timeout",
+                "10",
+                "--max-retries",
+                "1",
+                *md_files,
+            ],
+            repo_dir,
+            min(60, timeout_seconds),
+        )
+        if not links_passed:
+            notes.append(f"lychee: {msg}")
+
     tests_passed: bool | None = None
     has_tests = (repo_dir / "tests").is_dir()
     if py_files and has_tests and shutil.which("pytest"):
-        tests_passed, msg = _run_tool(["pytest", "-q"], repo_dir, timeout_seconds)
+        tests_passed, _, msg = _run_tool(["pytest", "-q"], repo_dir, timeout_seconds)
         if not tests_passed:
             notes.append(f"pytest: {msg}")
 
@@ -150,5 +225,7 @@ def verify_draft_repo(
         bandit_passed=bandit_passed,
         gitleaks_passed=gitleaks_passed,
         typecheck_passed=typecheck_passed,
+        security_scan_passed=security_scan_passed,
+        links_passed=links_passed,
         notes=tuple(notes),
     )

@@ -80,3 +80,29 @@ def test_prefers_verifiable_code_task_over_docs_only() -> None:
         body="Update guide section wording.\n" + ("context " * 50),
     )
     assert scorer.score(code_task) > scorer.score(docs_task)
+
+
+def test_rank_with_dropped_reports_low_score_and_cap_reasons() -> None:
+    scoring = load_scoring_config(Path("config/scoring.yaml"))
+    assert scoring.thresholds.min_feasibility_score == 55
+    scorer = FeasibilityScorer(scoring, load_sources_config(Path("config/sources.yaml")))
+
+    strong_1 = _candidate(1, reward_usd=200.0, competing_prs_count=0)
+    strong_2 = _candidate(2, reward_usd=180.0, competing_prs_count=0)
+    weak = _candidate(
+        3,
+        reward_usd=15.0,
+        competing_prs_count=3,
+        comments_count=20,
+        body="short",
+        labels=[],
+        created_at=datetime.now(UTC) - timedelta(days=59),
+        trusted_bot_confirmed=False,
+        payout=PayoutDetection(network=PayoutNetwork.UNKNOWN, confidence="none"),
+    )
+
+    shortlisted, dropped = scorer.rank_with_dropped([strong_1, strong_2, weak], limit=1)
+    assert [c.issue_number for c in shortlisted] == [1]
+    drop_map = {c.issue_number: reason for c, reason in dropped}
+    assert drop_map[2] == "shortlist-cap"
+    assert drop_map[3].startswith("low-feasibility-score:")

@@ -9,8 +9,9 @@ thresholds:
   max_competing_prs: 3
   max_non_bot_competing_prs: 1
   max_comments: 20
+  max_comments_active_repo: 35
   min_reward_usd: 15
-  min_feasibility_score: 65
+  min_feasibility_score: 55
   max_draft_files: 3
   verification_timeout_seconds: 180
 

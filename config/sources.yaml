@@ -21,8 +21,8 @@ sources:
     enabled: true
     trusted: true
     queries:
-      - 'is:issue is:open no:assignee "/bounty" "$" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
-      - 'is:issue is:open no:assignee label:"bounty" "opire" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
+      - 'is:issue is:open no:assignee "/bounty" "$" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "opire" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
 
   algora_verified_orgs:
     enabled: true
@@ -44,7 +44,7 @@ sources:
       - "MEMBER"
       - "COLLABORATOR"
     queries:
-      - 'is:issue is:open no:assignee label:"bounty" "reward" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
+      - 'is:issue is:open no:assignee label:"bounty" "reward" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
 
   crypto_stablecoin_bounties:
     enabled: true
@@ -58,12 +58,12 @@ sources:
       - "algora-pbc[bot]"
       - "opire-bot[bot]"
     queries:
-      - 'is:issue is:open no:assignee label:"bounty" "USDC" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
-      - 'is:issue is:open no:assignee label:"bounty" "USDT" archived:false -label:"zero-bounty" -label:"$0" -label:"no-bounty"'
-      - 'is:issue is:open no:assignee label:"bounty" "polygon" archived:false -label:"zero-bounty" -label:"$0"'
-      - 'is:issue is:open no:assignee label:"bounty" "solana" archived:false -label:"zero-bounty" -label:"$0"'
-      - 'is:issue is:open no:assignee label:"bounty" "arbitrum" archived:false -label:"zero-bounty" -label:"$0"'
-      - 'is:issue is:open no:assignee label:"bounty" "bep20" archived:false -label:"zero-bounty" -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "USDC" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "USDT" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "polygon" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "solana" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "arbitrum" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "bep20" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"$0"'
 
   polar:
     enabled: false  # Opt-in only
@@ -117,7 +117,6 @@ blocked_labels:
 # Hard-rejected keywords in issue title/body (high complexity or sensitive surface).
 blocked_keywords:
   - "smart contract"
-  - "private key"
   - "seed phrase"
   - "mnemonic"
   - "zero-knowledge"
