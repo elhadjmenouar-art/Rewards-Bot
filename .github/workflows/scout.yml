@@ -81,7 +81,7 @@ jobs:
           set -euo pipefail
           TMP_DIR="$(mktemp -d)"
           trap 'rm -rf "${TMP_DIR}"' EXIT
-          curl -fsSL "https://github.com/biomejs/biome/releases/download/%40biomejs%2Fbiome%40${BIOME_VERSION}/biome-linux-x64" -o "${TMP_DIR}/biome"
+          curl -fsSL "https://github.com/biomejs/biome/releases/download/%40biomejs/biome%40${BIOME_VERSION}/biome-linux-x64" -o "${TMP_DIR}/biome"
           printf '%s  %s\n' "${BIOME_SHA256}" "${TMP_DIR}/biome" | sha256sum -c -
           install -m 0755 "${TMP_DIR}/biome" /usr/local/bin/biome
           curl -fsSL "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/opengrep_linux_x86" -o "${TMP_DIR}/opengrep"
@@ -89,8 +89,10 @@ jobs:
           install -m 0755 "${TMP_DIR}/opengrep" /usr/local/bin/opengrep
           curl -fsSL "https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz" -o "${TMP_DIR}/lychee.tar.gz"
           printf '%s  %s\n' "${LYCHEE_SHA256}" "${TMP_DIR}/lychee.tar.gz" | sha256sum -c -
-          tar -xzf "${TMP_DIR}/lychee.tar.gz" -C /usr/local/bin lychee
-          chmod 0755 /usr/local/bin/lychee
+          tar -xzf "${TMP_DIR}/lychee.tar.gz" -C "${TMP_DIR}"
+          LYCHEE_BIN="$(find "${TMP_DIR}" -maxdepth 3 -type f -name lychee | head -n 1)"
+          test -n "${LYCHEE_BIN}"
+          install -m 0755 "${LYCHEE_BIN}" /usr/local/bin/lychee
           biome --version
           opengrep --version
           lychee --version
