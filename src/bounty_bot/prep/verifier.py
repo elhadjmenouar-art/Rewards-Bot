@@ -66,7 +66,6 @@ def _find_tsc(repo_dir: Path) -> str | None:
 
 
 def _run_opengrep(
-    opengrep_bin: str,
     code_files: list[str],
     repo_dir: Path,
     timeout_seconds: int,
@@ -74,7 +73,7 @@ def _run_opengrep(
     """Run Opengrep multi-language scan; return None if offline rule registry is unreachable."""
     ok, rc, msg = _run_tool(
         [
-            opengrep_bin,
+            "opengrep",
             "scan",
             "--config",
             "p/default",
@@ -153,11 +152,8 @@ def verify_draft_repo(
             notes.append(f"bandit: {msg}")
 
     security_scan_passed: bool | None = None
-    opengrep_bin = shutil.which("opengrep")
-    if code_files and opengrep_bin:
-        security_scan_passed, og_note = _run_opengrep(
-            opengrep_bin, code_files, repo_dir, timeout_seconds
-        )
+    if code_files and shutil.which("opengrep"):
+        security_scan_passed, og_note = _run_opengrep(code_files, repo_dir, timeout_seconds)
         if og_note:
             notes.append(og_note)
 
