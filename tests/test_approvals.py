@@ -242,7 +242,8 @@ def test_classify_task_type_ar_and_unknown_network_warning() -> None:
     )
     assert "نوع المهمة: إصلاح كود" in card
     assert "Lint ✅ | Bandit ✅ | Tests ✅ | git apply ✅" in card
-    assert "تنبيه الشبكة:" in card
+    assert "تنبيه الشبكة (" in card
+    assert "CRYPTO_NETWORK_UNSPECIFIED / USD" in card
     assert "لم تُذكر شبكة دفع مؤكدة" in card
     assert "إصلاح انهيار المحلل" in card
     assert "تعديل محدود ومغطى بالاختبارات." in card

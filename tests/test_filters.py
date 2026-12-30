@@ -238,6 +238,17 @@ def test_blocks_unsupported_binance_payout_rail_and_allows_unknown_when_verifiab
     )
     assert engine.evaluate_preliminary(unknown_task).accepted is True
 
+    other_crypto_task = _make_candidate(
+        payout=PayoutDetection(
+            network=PayoutNetwork.UNSUPPORTED,
+            confidence="unsupported",
+            conflicting_networks=("ERC20/Ethereum",),
+            warning="خارج المحافظ المحفوظة",
+            should_attach_wallet=False,
+        )
+    )
+    assert engine.evaluate_preliminary(other_crypto_task).accepted is True
+
 
 def test_ignores_opire_footer_boilerplate_and_rejects_zero_bounty() -> None:
     opire_footer = (

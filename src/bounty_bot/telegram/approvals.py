@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from bounty_bot.models import BountyCandidate, DraftPR, PendingApproval
+from bounty_bot.models import BountyCandidate, DraftPR, PayoutNetwork, PendingApproval
 from bounty_bot.payout.network_matcher import mask_wallet
 from bounty_bot.state_store import StateStore, StateTransitionError
 from bounty_bot.telegram.client import TelegramAPIError, TelegramClient
@@ -143,6 +143,57 @@ def classify_task_type_ar(candidate: BountyCandidate, draft: DraftPR) -> str:
     return "مهمة برمجية"
 
 
+def format_network_token_label(candidate: BountyCandidate) -> str:
+    """Return explicit `NETWORK / TOKEN` label for manual Binance selection."""
+    token = (candidate.reward_currency or "USD").upper()
+    payout = candidate.payout
+    if payout is None:
+        return f"CRYPTO_NETWORK_UNSPECIFIED / {token}"
+    if payout.network == PayoutNetwork.UNKNOWN:
+        if payout.conflicting_networks:
+            return f"{', '.join(payout.conflicting_networks)} / {token}"
+        return f"CRYPTO_NETWORK_UNSPECIFIED / {token}"
+    if payout.network == PayoutNetwork.UNSUPPORTED:
+        rails = ", ".join(payout.conflicting_networks) or "UNSUPPORTED"
+        return f"{rails} / {token}"
+    return f"{payout.network.value} / {token}"
+
+
+def build_external_deal_keyboard(issue_url: str) -> dict[str, Any]:
+    """Read-only inline button opening the external listing (zero auto-submit)."""
+    return {
+        "inline_keyboard": [
+            [
+                {
+                    "text": "🔗 فتح المهمة (مراجعة يدوية)",
+                    "url": issue_url,
+                }
+            ]
+        ]
+    }
+
+
+def format_external_deal_card(candidate: BountyCandidate) -> str:
+    """Render a read-only Arabic radar card for external crypto bounty boards."""
+    token = (candidate.reward_currency or "USDC").upper()
+    reward_text = f"${candidate.reward_usd:.2f}" if candidate.reward_usd is not None else "غير محدد"
+    net_token = format_network_token_label(candidate)
+    summary = _trim_summary(candidate.body or candidate.title, max_lines=3, max_chars=260)
+    lines = [
+        f"📡 رادار خارجي ({candidate.source}) • {reward_text} {token}",
+        f"🌐 الشبكة / العملة: {net_token}",
+        f"📝 {candidate.title}",
+        f"🔗 {candidate.issue_url}",
+        "",
+        f"المشاركات/المنافسة: {candidate.competing_prs_count}",
+        "الوصف المختصر:",
+        summary,
+        "",
+        "🔒 قراءة فقط للاختيار اليدوي في Binance — لا إرسال تلقائي ولا إرفاق محفظة.",
+    ]
+    return "\n".join(lines)
+
+
 def format_approval_card(
     *,
     candidate: BountyCandidate,
@@ -161,17 +212,25 @@ def format_approval_card(
     else:
         reward_badge = reward_amount
 
+    net_token_label = format_network_token_label(candidate)
     if payout and payout.should_attach_wallet:
         net_label = _network_display_label(payout.network.value)
         header_network = f" • {net_label}"
         masked = mask_wallet(wallet_preview)
-        payout_line = f"💳 المحفظة: {masked} (مطابقة دقيقة • {net_label})"
+        payout_line = f"💳 المحفظة: {masked} (مطابقة دقيقة • {net_token_label})"
     elif payout and payout.warning:
-        header_network = " • شبكة غير مؤكدة"
-        payout_line = f"⚠️ تنبيه الشبكة: {payout.warning}"
+        header_network = (
+            f" • {net_token_label}"
+            if payout.network == PayoutNetwork.UNSUPPORTED
+            else " • شبكة غير مؤكدة"
+        )
+        payout_line = f"⚠️ تنبيه الشبكة ({net_token_label}): {payout.warning}"
     else:
         header_network = " • شبكة غير مؤكدة"
-        payout_line = "⚠️ تنبيه الشبكة: لم تُذكر شبكة دفع مؤكدة صراحةً (لن يُرفق أي عنوان محفظة)."
+        payout_line = (
+            f"⚠️ تنبيه الشبكة ({net_token_label}): لم تُذكر شبكة دفع مؤكدة صراحةً "
+            "(لن يُرفق أي عنوان محفظة)."
+        )
 
     task_type = classify_task_type_ar(candidate, draft)
     files_count = len(draft.changed_files)

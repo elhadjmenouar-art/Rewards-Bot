@@ -217,10 +217,12 @@ class FilterEngine:
         if _has_dangerous_private_key_request(combined_text):
             return FilterDecision(False, "blocked-keyword:private key")
 
-        # Binance-compatible payout guard: auto-reject explicitly unsupported rails/networks.
+        # Still hard-reject Stripe/Fiat rails; allow non-fiat crypto networks for manual display.
         if candidate.payout is not None and candidate.payout.network == PayoutNetwork.UNSUPPORTED:
-            rails = ",".join(candidate.payout.conflicting_networks) or "unsupported"
-            return FilterDecision(False, f"unsupported-payout-rail:{rails}")
+            conflicting = candidate.payout.conflicting_networks
+            if not conflicting or "Stripe/Fiat" in conflicting:
+                rails = ",".join(conflicting) or "unsupported"
+                return FilterDecision(False, f"unsupported-payout-rail:{rails}")
 
         # Reject human multi-language translation / localization tasks (require native review).
         translation_context = f"{candidate.title}\n{' '.join(candidate.labels)}"

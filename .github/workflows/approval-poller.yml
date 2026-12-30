@@ -2,8 +2,8 @@ name: Telegram Approval Poller
 
 on:
   schedule:
-    # Runs every 60 minutes (~720 runs/month on private quota; unlimited when Public)
-    - cron: "5 * * * *"
+    # Reduced cadence during 48h trial; step gate skips work whenever pending_approvals == 0.
+    - cron: "35 */6 * * *"
   workflow_dispatch:
 
 concurrency:

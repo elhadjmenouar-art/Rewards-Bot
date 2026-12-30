@@ -21,7 +21,7 @@ sources:
     enabled: true
     trusted: true
     queries:
-      - 'is:issue is:open no:assignee "/bounty" "$" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
+      - 'is:issue is:open no:assignee "/reward" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
       - 'is:issue is:open no:assignee label:"bounty" "opire" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
 
   algora_verified_orgs:
@@ -33,7 +33,7 @@ sources:
       - "algora-pbc[bot]"
       - "opire-bot[bot]"
     queries:
-      - 'is:issue is:open no:assignee label:"💎 Bounty" archived:false'
+      - 'is:issue is:open no:assignee "algora.io" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
 
   official_repo_bounty:
     enabled: true
@@ -82,6 +82,8 @@ blocked_repo_patterns:
   - "bounties-list"
   - "bounty-mirror"
   - "oss-bounties"
+  - "agent-conformance-quarantine"
+  - "protocol-conformance-relay"
 
 # Exact title patterns indicative of reposted digests or automated bait.
 blocked_title_patterns:

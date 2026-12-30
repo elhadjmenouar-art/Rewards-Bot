@@ -2,8 +2,8 @@ name: Bounty Scout
 
 on:
   schedule:
-    # Runs every 6 hours (~120 runs/month -> ~240 min/month on PRIVATE repo quota)
-    - cron: "15 */6 * * *"
+    # Calm 48-hour trial cadence: runs every 12 hours (+ manual workflow_dispatch)
+    - cron: "15 */12 * * *"
   workflow_dispatch:
 
 concurrency:

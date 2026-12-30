@@ -18,18 +18,25 @@ from bounty_bot.ai.context_packer import pack_issue_context
 from bounty_bot.ai.groq_client import GroqQuotaExhaustedError, GroqTriageClient
 from bounty_bot.ai.openrouter_client import OpenRouterClient, OpenRouterQuotaExhaustedError
 from bounty_bot.config import Settings, load_scoring_config, load_sources_config
+from bounty_bot.discovery.external_adapters import TaskBountyAdapter, TaskMarketAdapter
 from bounty_bot.discovery.filters import FilterEngine
 from bounty_bot.discovery.github_scout import GitHubScout
 from bounty_bot.models import IssueStatus, PayoutNetwork
 from bounty_bot.prep.patch_builder import PatchBuildError, build_draft_patch
 from bounty_bot.prep.verifier import verify_draft_repo
 from bounty_bot.scoring.scorer import FeasibilityScorer
-from bounty_bot.security.secret_guard import SecretLeakError, redact_secrets
+from bounty_bot.security.secret_guard import (
+    SecretLeakError,
+    assert_safe_for_output,
+    redact_secrets,
+)
 from bounty_bot.state_store import StateStore
 from bounty_bot.submit.pr_submitter import submit_approved_pr
 from bounty_bot.telegram.approvals import (
     build_approval_keyboard,
+    build_external_deal_keyboard,
     format_approval_card,
+    format_external_deal_card,
     format_scout_summary,
     process_telegram_updates,
 )
@@ -196,6 +203,8 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
         tg_client = TelegramClient(settings.telegram_bot_token.get_secret_value())
 
     gitleaks_cfg = Path(".gitleaks.toml")
+    external_status: dict[str, str] = {}
+    external_cards_sent = 0
 
     try:
         for candidate in shortlist:
@@ -386,6 +395,50 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                         )
                         patch_file.unlink(missing_ok=True)
                         meta_file.unlink(missing_ok=True)
+
+        external_adapters = (
+            TaskMarketAdapter(min_reward_usd=scoring.thresholds.min_reward_usd),
+            TaskBountyAdapter(min_reward_usd=scoring.thresholds.min_reward_usd),
+        )
+        for adapter in external_adapters:
+            result = adapter.discover(should_include=store.should_process_issue)
+            source_raw[result.source_name] = result.raw_count
+            source_skipped_seen[result.source_name] = result.skipped_seen
+            source_passed[result.source_name] = len(result.candidates)
+            raw_total += result.raw_count
+            external_status[result.source_name] = result.error or f"ok:{len(result.candidates)}"
+            for ext_cand in result.candidates[:5]:
+                if tg_client is None or not settings.telegram_chat_id:
+                    continue
+                if external_cards_sent >= 5:
+                    break
+                ext_card = redact_secrets(format_external_deal_card(ext_cand), runtime_secrets)
+                try:
+                    assert_safe_for_output(
+                        ext_card,
+                        runtime_secrets=runtime_secrets,
+                        context=f"external:{ext_cand.issue_key}",
+                    )
+                    tg_client.send_message(
+                        chat_id=settings.telegram_chat_id,
+                        text=ext_card,
+                        reply_markup=build_external_deal_keyboard(ext_cand.issue_url),
+                    )
+                    store.upsert_issue(
+                        issue_key=ext_cand.issue_key,
+                        status=IssueStatus.SEEN,
+                        updated_at=ext_cand.updated_at.isoformat(),
+                        source=ext_cand.source,
+                        reward_usd=ext_cand.reward_usd,
+                        payout_network=(
+                            ext_cand.payout.network if ext_cand.payout else PayoutNetwork.UNKNOWN
+                        ),
+                        reason="external-radar-sent",
+                    )
+                    cards_sent += 1
+                    external_cards_sent += 1
+                except (TelegramAPIError, SecretLeakError) as exc:
+                    logger.warning("Skipping external card %s: %s", ext_cand.issue_key, exc)
     finally:
         should_send_summary = send_summary or (
             os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
@@ -427,6 +480,8 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
             "passed_total": len(accepted),
             "shortlisted_total": len(shortlist),
             "cards_sent": cards_sent,
+            "external_cards_sent": external_cards_sent,
+            "external_status": external_status,
             "summary_sent": summary_sent,
             "source_raw": source_raw,
             "source_skipped_seen": source_skipped_seen,
