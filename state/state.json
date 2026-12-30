@@ -701,13 +701,13 @@
     "siccfo/sic-escrow#111": {
       "issue_key": "siccfo/sic-escrow#111",
       "status": "rejected",
-      "updated_at": "2026-12-30T00:33:13+00:00",
-      "last_checked_at": "2026-12-30T06:34:30.585631+00:00",
+      "updated_at": "2026-12-30T13:59:34+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872821+00:00",
       "source": "official_repo_bounty",
       "reward_usd": 25.0,
       "payout_network": "BASE",
       "feasibility_score": 0.0,
-      "reason": "blocked-keyword:private key",
+      "reason": "low-stars:1",
       "pr_url": null
     },
     "Solizardking/crust-svm#7": {
@@ -2213,13 +2213,13 @@
     "XHToken/spark-ace-harness#7": {
       "issue_key": "XHToken/spark-ace-harness#7",
       "status": "rejected",
-      "updated_at": "2026-12-30T04:05:11+00:00",
-      "last_checked_at": "2026-12-30T06:34:30.585647+00:00",
-      "source": "crypto_stablecoin_bounties",
+      "updated_at": "2026-12-30T14:00:11+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872837+00:00",
+      "source": "official_repo_bounty",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
       "feasibility_score": 0.0,
-      "reason": "high-comments:88",
+      "reason": "high-comments:90",
       "pr_url": null
     },
     "hanzoai/research#7": {
@@ -5617,6 +5617,246 @@
       "feasibility_score": 0.0,
       "reason": "low-stars:0",
       "pr_url": null
+    },
+    "every-wind/muse-invite-pool#3507": {
+      "issue_key": "every-wind/muse-invite-pool#3507",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:02:23+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872654+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:2",
+      "pr_url": null
+    },
+    "AsherLabs/muse-invite-code-guide#2279": {
+      "issue_key": "AsherLabs/muse-invite-code-guide#2279",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:02:21+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872691+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:4",
+      "pr_url": null
+    },
+    "marin-community/marin-logbooks#172": {
+      "issue_key": "marin-community/marin-logbooks#172",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:02:20+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872701+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:5",
+      "pr_url": null
+    },
+    "Dalfan4Puck/PHL-Brains#1": {
+      "issue_key": "Dalfan4Puck/PHL-Brains#1",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:02:18+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872709+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "every-wind/muse-invite-pool#2273": {
+      "issue_key": "every-wind/muse-invite-pool#2273",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:02:16+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872717+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:2",
+      "pr_url": null
+    },
+    "Arvingrep/firebird-sea#355": {
+      "issue_key": "Arvingrep/firebird-sea#355",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:02:11+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872725+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "every-wind/muse-invite-pool#3431": {
+      "issue_key": "every-wind/muse-invite-pool#3431",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:02:03+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872731+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:2",
+      "pr_url": null
+    },
+    "Z23599848/Synapse#118": {
+      "issue_key": "Z23599848/Synapse#118",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:02:01+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872738+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "telegraphprotocol/bounties#191": {
+      "issue_key": "telegraphprotocol/bounties#191",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:02:00+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872745+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "high-comments:168",
+      "pr_url": null
+    },
+    "every-wind/muse-invite-pool#2921": {
+      "issue_key": "every-wind/muse-invite-pool#2921",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:01:57+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872751+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:2",
+      "pr_url": null
+    },
+    "Daisuke134/anicca#10153": {
+      "issue_key": "Daisuke134/anicca#10153",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:01:57+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872758+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:8",
+      "pr_url": null
+    },
+    "jackie-makes/muse-invite#99": {
+      "issue_key": "jackie-makes/muse-invite#99",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:01:55+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872765+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "xiaowuzt/muse-invite#934": {
+      "issue_key": "xiaowuzt/muse-invite#934",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:01:55+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872772+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:1",
+      "pr_url": null
+    },
+    "jackie-makes/muse-invite#98": {
+      "issue_key": "jackie-makes/muse-invite#98",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:01:50+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872779+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "jharig602/kestrel-line#129": {
+      "issue_key": "jharig602/kestrel-line#129",
+      "status": "rejected",
+      "updated_at": "2026-12-30T14:01:49+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872785+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "agenticgigs/skills#23": {
+      "issue_key": "agenticgigs/skills#23",
+      "status": "rejected",
+      "updated_at": "2026-12-28T18:23:59+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872792+00:00",
+      "source": "algora_verified_orgs",
+      "reward_usd": 0.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:2",
+      "pr_url": null
+    },
+    "LBD-Literature-Based-Discovery/conjecture-lab#7": {
+      "issue_key": "LBD-Literature-Based-Discovery/conjecture-lab#7",
+      "status": "rejected",
+      "updated_at": "2026-12-25T05:02:15+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872800+00:00",
+      "source": "algora_verified_orgs",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:1",
+      "pr_url": null
+    },
+    "agenticgigs/skills#12": {
+      "issue_key": "agenticgigs/skills#12",
+      "status": "rejected",
+      "updated_at": "2026-11-29T09:56:35+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872806+00:00",
+      "source": "algora_verified_orgs",
+      "reward_usd": 25.0,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:2",
+      "pr_url": null
+    },
+    "kaelen-phoenix/zero#242": {
+      "issue_key": "kaelen-phoenix/zero#242",
+      "status": "rejected",
+      "updated_at": "2026-11-21T04:38:31+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872813+00:00",
+      "source": "algora_verified_orgs",
+      "reward_usd": null,
+      "payout_network": "UNSUPPORTED",
+      "feasibility_score": 0.0,
+      "reason": "unsupported-payout-rail:Stripe/Fiat",
+      "pr_url": null
+    },
+    "zoo-apps/papers#11": {
+      "issue_key": "zoo-apps/papers#11",
+      "status": "rejected",
+      "updated_at": "2026-12-30T13:13:56+00:00",
+      "last_checked_at": "2026-12-30T14:04:02.872830+00:00",
+      "source": "official_repo_bounty",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
     }
   },
   "pending_approvals": {
@@ -5646,39 +5886,50 @@
     "date": "",
     "requests": 0
   },
-  "last_scout_run": "2026-12-30T12:09:26.997196+00:00",
+  "last_scout_run": "2026-12-30T14:04:03.629521+00:00",
   "last_poll_run": "2026-12-25T10:14:02.031345+00:00",
   "last_scout_summary": {
-    "raw_total": 81,
+    "raw_total": 105,
     "passed_total": 0,
     "shortlisted_total": 0,
     "cards_sent": 0,
+    "external_cards_sent": 0,
+    "external_status": {
+      "taskmarket": "ok:0",
+      "taskbounty": "http_404"
+    },
     "summary_sent": true,
     "source_raw": {
       "opire": 28,
-      "algora_verified_orgs": 1,
+      "algora_verified_orgs": 4,
       "official_repo_bounty": 25,
-      "crypto_stablecoin_bounties": 27
+      "crypto_stablecoin_bounties": 28,
+      "taskmarket": 20,
+      "taskbounty": 0
     },
     "source_skipped_seen": {
       "opire": 13,
-      "algora_verified_orgs": 1,
+      "algora_verified_orgs": 0,
       "official_repo_bounty": 22,
-      "crypto_stablecoin_bounties": 25
+      "crypto_stablecoin_bounties": 28,
+      "taskmarket": 0,
+      "taskbounty": 0
     },
     "source_passed": {
       "opire": 0,
       "algora_verified_orgs": 0,
       "official_repo_bounty": 0,
-      "crypto_stablecoin_bounties": 0
+      "crypto_stablecoin_bounties": 0,
+      "taskmarket": 0,
+      "taskbounty": 0
     },
     "rate_limited_sources": [],
     "top_reasons": {
-      "low-stars:0": 5,
-      "blocked-title-pattern": 4,
-      "unsupported-language:Rust": 2,
-      "high-comments:109": 1,
-      "missing-explicit-reward": 1
+      "low-stars:0": 7,
+      "low-stars:2": 6,
+      "low-stars:1": 3,
+      "low-stars:4": 1,
+      "low-stars:5": 1
     },
     "groq_remaining_today": 60,
     "openrouter_remaining_today": 40
