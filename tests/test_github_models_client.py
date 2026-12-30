@@ -32,7 +32,7 @@ def _candidate() -> BountyCandidate:
 def test_github_models_returns_valid_draft_and_counts_usage(tmp_path: Path) -> None:
     store = StateStore(tmp_path / "state.json")
     store.load()
-    client = GitHubModelsClient("ghs_dummy_token", GitHubModelsConfig(), store)
+    client = GitHubModelsClient("ghs_dummy_token", GitHubModelsConfig(enabled=True), store)
 
     ok_resp = httpx.Response(
         200,
@@ -67,7 +67,7 @@ def test_github_models_returns_valid_draft_and_counts_usage(tmp_path: Path) -> N
 def test_github_models_marks_unavailable_on_403_or_410(tmp_path: Path) -> None:
     store = StateStore(tmp_path / "state.json")
     store.load()
-    client = GitHubModelsClient("ghs_dummy_token", GitHubModelsConfig(), store)
+    client = GitHubModelsClient("ghs_dummy_token", GitHubModelsConfig(enabled=True), store)
 
     gone_resp = httpx.Response(
         410,
