@@ -14,15 +14,17 @@ from bounty_bot.security.secret_guard import (
 
 def test_detects_runtime_and_pattern_secrets() -> None:
     fake_groq = "gsk_" + "A" * 28
+    fake_openrouter = "sk-or-v1-" + "D" * 32
     fake_pat = "ghp_" + "b" * 36
     fake_tg = "123456789:" + "C" * 35
 
-    text = f"groq={fake_groq} pat={fake_pat} tg={fake_tg}"
+    text = f"groq={fake_groq} or={fake_openrouter} pat={fake_pat} tg={fake_tg}"
     findings = scan_text(text, runtime_secrets={"GROQ_API_KEY": fake_groq})
     rule_ids = {f.rule_id for f in findings}
 
     assert "runtime:GROQ_API_KEY" in rule_ids
     assert "groq_api_key" in rule_ids
+    assert "openrouter_api_key" in rule_ids
     assert "github_pat_classic" in rule_ids
     assert "telegram_bot_token" in rule_ids
 

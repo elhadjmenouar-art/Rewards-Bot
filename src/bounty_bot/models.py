@@ -170,6 +170,7 @@ class BotState(BaseModel):
     seen_issues: dict[str, StateRecord] = Field(default_factory=dict)
     pending_approvals: dict[str, PendingApproval] = Field(default_factory=dict)
     groq_usage: GroqUsage = Field(default_factory=GroqUsage)
+    openrouter_usage: GroqUsage = Field(default_factory=GroqUsage)
     github_models_usage: GroqUsage = Field(default_factory=GroqUsage)
     last_scout_run: str | None = None
     last_poll_run: str | None = None

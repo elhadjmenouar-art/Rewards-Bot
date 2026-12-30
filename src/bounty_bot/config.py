@@ -104,6 +104,7 @@ class GroqConfig(BaseModel):
 
     model: str
     fallback_model: str
+    fallback_models: list[str] = Field(default_factory=list)
     max_requests_per_day: int = Field(gt=0, le=100)
     max_requests_per_run: int = Field(gt=0)
     max_candidates_per_run: int = Field(gt=0)
@@ -111,13 +112,25 @@ class GroqConfig(BaseModel):
     max_context_chars: int = Field(gt=0)
     temperature: float = Field(ge=0.0, le=2.0)
 
+    def model_chain(self) -> list[str]:
+        """Return ordered deduplicated Groq model fallback chain."""
+        raw = [self.model, *self.fallback_models, self.fallback_model]
+        seen: set[str] = set()
+        chain: list[str] = []
+        for item in raw:
+            clean = item.strip()
+            if clean and clean not in seen:
+                seen.add(clean)
+                chain.append(clean)
+        return chain
+
 
 class GitHubModelsConfig(BaseModel):
-    """Zero-secret fallback configuration using built-in GITHUB_TOKEN (models: read)."""
+    """Legacy GitHub Models config retained only for backwards compatibility."""
 
     model_config = ConfigDict(extra="forbid")
 
-    enabled: bool = True
+    enabled: bool = False
     endpoint: str = "https://models.github.ai/inference/chat/completions"
     model: str = "openai/gpt-4.1-mini"
     fallback_model: str = "openai/gpt-4.1-nano"
@@ -125,6 +138,44 @@ class GitHubModelsConfig(BaseModel):
     max_requests_per_run: int = Field(default=8, gt=0)
     max_context_chars: int = Field(default=12000, gt=0)
     temperature: float = Field(default=0.1, ge=0.0, le=2.0)
+
+
+def is_free_openrouter_model(model_id: str) -> bool:
+    """Return True strictly for `:free` variants or the official `openrouter/free` router."""
+    clean = model_id.strip()
+    return clean == "openrouter/free" or clean.endswith(":free")
+
+
+class OpenRouterConfig(BaseModel):
+    """Strict free-only OpenRouter fallback configuration (never allows paid models)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    endpoint: str = "https://openrouter.ai/api/v1/chat/completions"
+    models: list[str] = Field(
+        default_factory=lambda: [
+            "z-ai/glm-5.3:free",
+            "prime-intellect/intellect-4:free",
+            "nvidia/nemotron-3-ultra-550b-a55b:free",
+            "google/gemma-4-31b-it:free",
+            "openrouter/free",
+        ],
+        min_length=1,
+    )
+    max_requests_per_day: int = Field(default=40, gt=0, le=200)
+    max_requests_per_run: int = Field(default=10, gt=0)
+    min_seconds_between_calls: float = Field(default=3.0, ge=0)
+    max_context_chars: int = Field(default=16000, gt=0)
+    temperature: float = Field(default=0.1, ge=0.0, le=2.0)
+
+    @model_validator(mode="after")
+    def _enforce_free_models_only(self) -> OpenRouterConfig:
+        non_free = [m for m in self.models if not is_free_openrouter_model(m)]
+        if non_free:
+            msg = f"OpenRouter config allows ONLY ':free' or 'openrouter/free' models: {non_free}"
+            raise ValueError(msg)
+        return self
 
 
 class ScheduleConfig(BaseModel):
@@ -145,6 +196,7 @@ class ScoringConfig(BaseModel):
     thresholds: ThresholdsConfig
     weights: WeightsConfig
     groq: GroqConfig
+    openrouter: OpenRouterConfig = Field(default_factory=OpenRouterConfig)
     github_models: GitHubModelsConfig = Field(default_factory=GitHubModelsConfig)
     schedule: ScheduleConfig
 
@@ -169,6 +221,7 @@ class Settings(BaseModel):
     telegram_bot_token: SecretStr | None = None
     telegram_chat_id: str | None = None
     groq_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
     github_token: SecretStr | None = None
     bounty_github_pat: SecretStr | None = None
     payout_wallet_trc20: SecretStr | None = None
@@ -192,6 +245,7 @@ class Settings(BaseModel):
             telegram_bot_token=_opt_secret("TELEGRAM_BOT_TOKEN"),
             telegram_chat_id=chat_id,
             groq_api_key=_opt_secret("GROQ_API_KEY"),
+            openrouter_api_key=_opt_secret("OPENROUTER_API_KEY"),
             github_token=_opt_secret("GITHUB_TOKEN"),
             bounty_github_pat=_opt_secret("BOUNTY_GITHUB_PAT"),
             payout_wallet_trc20=_opt_secret("PAYOUT_WALLET_TRC20"),
@@ -223,8 +277,13 @@ class Settings(BaseModel):
         return bool(self.groq_api_key)
 
     @property
+    def has_openrouter(self) -> bool:
+        """Whether OpenRouter free-only fallback API is configured."""
+        return bool(self.openrouter_api_key)
+
+    @property
     def has_github_models_token(self) -> bool:
-        """Whether built-in GITHUB_TOKEN is present for GitHub Models fallback."""
+        """Whether built-in GITHUB_TOKEN is present for legacy GitHub Models fallback."""
         return bool(self.github_token)
 
     def wallet_for_network(self, network: PayoutNetwork) -> str | None:
@@ -264,6 +323,7 @@ class Settings(BaseModel):
         candidates: dict[str, SecretStr | None] = {
             "TELEGRAM_BOT_TOKEN": self.telegram_bot_token,
             "GROQ_API_KEY": self.groq_api_key,
+            "OPENROUTER_API_KEY": self.openrouter_api_key,
             "GITHUB_TOKEN": self.github_token,
             "BOUNTY_GITHUB_PAT": self.bounty_github_pat,
             "PAYOUT_WALLET_TRC20": self.payout_wallet_trc20,

@@ -337,9 +337,9 @@ def test_quality_gates_enforce_author_association_stars_and_proposal_block() -> 
         source="crypto_stablecoin_bounties",
         trusted_bot_confirmed=False,
         author_association="OWNER",
-        repo_stars=35,
+        repo_stars=15,
     )
-    assert engine.evaluate(low_stars_non_bot).reason == "low-stars-non-bot:35"
+    assert engine.evaluate(low_stars_non_bot).reason == "low-stars-non-bot:15"
 
     competed_non_bot = _make_candidate(
         source="crypto_stablecoin_bounties",
@@ -378,11 +378,16 @@ def test_private_key_context_and_active_repo_comments() -> None:
     )
     assert engine.evaluate_preliminary(benign_context).accepted is True
 
-    active_repo_ok = _make_candidate(repo_stars=120, comments_count=30)
+    negated_warning = _make_candidate(
+        body="Tool never prints private keys. Never share a private key with anyone. Reward: $50"
+    )
+    assert engine.evaluate_preliminary(negated_warning).accepted is True
+
+    active_repo_ok = _make_candidate(repo_stars=120, comments_count=55)
     assert engine.evaluate_preliminary(active_repo_ok).accepted is True
 
-    active_repo_too_noisy = _make_candidate(repo_stars=120, comments_count=36)
-    assert engine.evaluate_preliminary(active_repo_too_noisy).reason == "high-comments:36"
+    active_repo_too_noisy = _make_candidate(repo_stars=120, comments_count=61)
+    assert engine.evaluate_preliminary(active_repo_too_noisy).reason == "high-comments:61"
 
-    small_repo_noisy = _make_candidate(repo_stars=25, comments_count=25)
+    small_repo_noisy = _make_candidate(repo_stars=15, comments_count=25)
     assert engine.evaluate_preliminary(small_repo_noisy).reason == "high-comments:25"

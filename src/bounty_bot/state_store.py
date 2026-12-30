@@ -315,6 +315,33 @@ class StateStore:
         self.state.groq_usage.requests += count
         return self.state.groq_usage.requests
 
+    def can_use_openrouter(self, max_requests_per_day: int) -> bool:
+        """Return True if remaining daily OpenRouter free-tier quota allows another call."""
+        today = _utc_today_str()
+        if self.state.openrouter_usage.date != today:
+            return max_requests_per_day > 0
+        return self.state.openrouter_usage.requests < max_requests_per_day
+
+    def remaining_openrouter_requests(self, max_requests_per_day: int) -> int:
+        """Return remaining OpenRouter free-tier calls available for the current UTC day."""
+        today = _utc_today_str()
+        used = (
+            self.state.openrouter_usage.requests if self.state.openrouter_usage.date == today else 0
+        )
+        return max(0, max_requests_per_day - used)
+
+    def record_openrouter_request(self, count: int = 1) -> int:
+        """Increment daily OpenRouter free-tier request counter."""
+        if count < 0:
+            msg = "count must be non-negative"
+            raise ValueError(msg)
+        today = _utc_today_str()
+        if self.state.openrouter_usage.date != today:
+            self.state.openrouter_usage.date = today
+            self.state.openrouter_usage.requests = 0
+        self.state.openrouter_usage.requests += count
+        return self.state.openrouter_usage.requests
+
     def can_use_github_models(self, max_requests_per_day: int) -> bool:
         """Return True if remaining daily GitHub Models fallback quota allows another call."""
         today = _utc_today_str()

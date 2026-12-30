@@ -55,7 +55,7 @@ _AUTO_CHECK_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Narrow dangerous private-key requests (allows benign contextual mentions in MCP/security docs).
+# Narrow dangerous private-key requests (allows benign safety warnings / negations).
 _DANGEROUS_PRIVATE_KEY_RE = re.compile(
     r"(?:"
     r"\b(?:export|leak|dump|extract|hard[-_\s]?cod\w*|embed|commit|paste|share|send|"
@@ -65,6 +65,21 @@ _DANGEROUS_PRIVATE_KEY_RE = re.compile(
     r")",
     re.IGNORECASE | re.DOTALL,
 )
+_NEGATION_PREFIX_RE = re.compile(
+    r"(?:\bnever\b|\bdo\s+not\b|\bdon['\u2019]t\b|\bwithout\b|\bavoid\b|\bnot\s+to\b|\bno\b)"
+    r"[^.!?\n]{0,28}$",
+    re.IGNORECASE,
+)
+
+
+def _has_dangerous_private_key_request(text: str) -> bool:
+    """Return True only when a match is not preceded by an explicit negation/warning."""
+    for match in _DANGEROUS_PRIVATE_KEY_RE.finditer(text):
+        prefix = text[max(0, match.start() - 40) : match.start()]
+        if _NEGATION_PREFIX_RE.search(prefix):
+            continue
+        return True
+    return False
 
 
 def strip_opire_boilerplate(text: str) -> str:
@@ -199,7 +214,7 @@ class FilterEngine:
             if kw_re.search(combined_text):
                 return FilterDecision(False, f"blocked-keyword:{keyword}")
 
-        if _DANGEROUS_PRIVATE_KEY_RE.search(combined_text):
+        if _has_dangerous_private_key_request(combined_text):
             return FilterDecision(False, "blocked-keyword:private key")
 
         # Binance-compatible payout guard: auto-reject explicitly unsupported rails/networks.

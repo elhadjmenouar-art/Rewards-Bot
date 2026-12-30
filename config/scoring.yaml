@@ -1,17 +1,17 @@
 # Deterministic filtering thresholds, scoring weights, and free-tier quota guards.
 
 thresholds:
-  min_repo_stars: 20
-  min_non_bot_repo_stars: 50
+  min_repo_stars: 10
+  min_non_bot_repo_stars: 25
   max_issue_age_days: 60
   max_repo_inactive_days: 45
   max_non_bot_repo_inactive_days: 30
   max_competing_prs: 3
   max_non_bot_competing_prs: 1
   max_comments: 20
-  max_comments_active_repo: 35
+  max_comments_active_repo: 60
   min_reward_usd: 15
-  min_feasibility_score: 55
+  min_feasibility_score: 40
   max_draft_files: 3
   verification_timeout_seconds: 180
 
@@ -24,26 +24,34 @@ weights:
   verifiability: 10         # Presence of tests/CI or docs/markdown scope
   payout_clarity: 10        # Trusted funding bot or explicit supported payout rail
 
-# Strict Groq free-tier budget protection (updated for tightened Dec 2026 caps).
+# Strict Groq free-tier budget protection (updated for Dec 2026 caps).
 groq:
   model: "openai/gpt-oss-120b"
-  fallback_model: "openai/gpt-oss-20b"
-  max_requests_per_day: 60      # Safety cap well below 100 RPD free-tier limit
+  fallback_model: "qwen/qwen3.8-27b"
+  fallback_models:
+    - "qwen/qwen3.8-27b"
+    - "openai/gpt-oss-20b"
+  max_requests_per_day: 60      # Safety cap well below 100 RPD per-model free-tier limit
   max_requests_per_run: 10      # Max Groq calls per scout run
   max_candidates_per_run: 4     # Max top-ranked issues triaged by AI per run
   min_seconds_between_calls: 7  # Keeps pace safely under 10 RPM
   max_context_chars: 12000      # Leaves headroom for prompt + completion under 8K TPM cap
   temperature: 0.1
 
-# Zero-secret fallback using built-in GITHUB_TOKEN with `models: read` permission.
-github_models:
+# OpenRouter free-only fallback (strictly `:free` models or `openrouter/free` router — zero paid calls).
+openrouter:
   enabled: true
-  endpoint: "https://models.github.ai/inference/chat/completions"
-  model: "openai/gpt-4.1-mini"
-  fallback_model: "openai/gpt-4.1-nano"
-  max_requests_per_day: 80
-  max_requests_per_run: 8
-  max_context_chars: 12000
+  endpoint: "https://openrouter.ai/api/v1/chat/completions"
+  models:
+    - "z-ai/glm-5.3:free"
+    - "prime-intellect/intellect-4:free"
+    - "nvidia/nemotron-3-ultra-550b-a55b:free"
+    - "google/gemma-4-31b-it:free"
+    - "openrouter/free"
+  max_requests_per_day: 40      # Safety cap below OpenRouter 50 RPD free-tier cap
+  max_requests_per_run: 10
+  min_seconds_between_calls: 3  # Keeps pace safely under 20 RPM
+  max_context_chars: 16000
   temperature: 0.1
 
 # GitHub Actions execution cadence (PUBLIC repo has unlimited standard runner minutes; polite cadence kept).

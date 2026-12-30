@@ -214,6 +214,11 @@ def test_prune_old_rejected_and_github_models_usage(tmp_path: Path) -> None:
     assert "org/new#2" in store.state.seen_issues
     assert "org/keep#3" in store.state.seen_issues
 
+    assert store.can_use_openrouter(2) is True
+    store.record_openrouter_request(2)
+    assert store.can_use_openrouter(2) is False
+    assert store.remaining_openrouter_requests(2) == 0
+
     assert store.can_use_github_models(2) is True
     store.record_github_models_request(2)
     assert store.can_use_github_models(2) is False

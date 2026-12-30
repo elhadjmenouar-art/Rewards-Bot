@@ -16,6 +16,12 @@ regex = '''\bgsk_[A-Za-z0-9]{20,}\b'''
 tags = ["secret", "groq"]
 
 [[rules]]
+id = "openrouter-api-key"
+description = "OpenRouter API key"
+regex = '''\bsk-or-v1-[A-Za-z0-9_-]{20,}\b'''
+tags = ["secret", "openrouter"]
+
+[[rules]]
 id = "trc20-wallet-address"
 description = "Potential TRON (TRC20) wallet address"
 regex = '''\bT[1-9A-HJ-NP-Za-km-z]{33}\b'''

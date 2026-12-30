@@ -15,11 +15,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from bounty_bot.ai.context_packer import pack_issue_context
-from bounty_bot.ai.github_models_client import (
-    GitHubModelsClient,
-    GitHubModelsQuotaExhaustedError,
-)
 from bounty_bot.ai.groq_client import GroqQuotaExhaustedError, GroqTriageClient
+from bounty_bot.ai.openrouter_client import OpenRouterClient, OpenRouterQuotaExhaustedError
 from bounty_bot.config import Settings, load_scoring_config, load_sources_config
 from bounty_bot.discovery.filters import FilterEngine
 from bounty_bot.discovery.github_scout import GitHubScout
@@ -181,15 +178,15 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
             runtime_secrets=runtime_secrets,
         )
 
-    ghm_client: GitHubModelsClient | None = None
+    openrouter_client: OpenRouterClient | None = None
     if (
-        scoring.github_models.enabled
-        and settings.has_github_models_token
-        and settings.github_token is not None
+        scoring.openrouter.enabled
+        and settings.has_openrouter
+        and settings.openrouter_api_key is not None
     ):
-        ghm_client = GitHubModelsClient(
-            settings.github_token.get_secret_value(),
-            scoring.github_models,
+        openrouter_client = OpenRouterClient(
+            settings.openrouter_api_key.get_secret_value(),
+            scoring.openrouter,
             store,
             runtime_secrets=runtime_secrets,
         )
@@ -202,9 +199,9 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
 
     try:
         for candidate in shortlist:
-            if groq_client is None and ghm_client is None:
+            if groq_client is None and openrouter_client is None:
                 logger.info(
-                    "Skipping AI draft for %s (neither GROQ_API_KEY nor GITHUB_TOKEN configured)",
+                    "Skipping AI draft for %s (neither GROQ_API_KEY nor OPENROUTER_API_KEY set)",
                     candidate.issue_key,
                 )
                 continue
@@ -242,7 +239,10 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                     repo_dir,
                     issue_title=candidate.title,
                     issue_body=candidate.body,
-                    max_chars=scoring.groq.max_context_chars,
+                    max_chars=max(
+                        scoring.groq.max_context_chars,
+                        scoring.openrouter.max_context_chars,
+                    ),
                     runtime_secrets=runtime_secrets,
                 )
                 triage = None
@@ -256,15 +256,24 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                         logger.warning("Groq quota exhausted; trying fallback: %s", exc)
                         ai_error = "groq-quota-exhausted"
 
-                if triage is None and ghm_client is not None and not ghm_client.unavailable:
-                    logger.info("Falling back to GitHub Models for %s", candidate.issue_key)
+                if (
+                    triage is None
+                    and openrouter_client is not None
+                    and not openrouter_client.unavailable
+                ):
+                    logger.info(
+                        "Falling back to OpenRouter (:free chain) for %s", candidate.issue_key
+                    )
                     try:
-                        triage = ghm_client.triage_and_draft(candidate, context)
-                        if triage is None and ghm_client.last_error:
-                            ai_error = f"{ai_error or 'groq-none'}|{ghm_client.last_error}"
-                    except GitHubModelsQuotaExhaustedError as exc:
-                        logger.warning("GitHub Models quota exhausted: %s", exc)
-                        ai_error = f"{ai_error or 'groq-none'}|ghm-quota-exhausted"
+                        triage = openrouter_client.triage_and_draft(candidate, context)
+                        if triage is None and openrouter_client.last_error:
+                            ai_error = (
+                                f"{ai_error or 'groq-none'}|openrouter:"
+                                f"{openrouter_client.last_error}"
+                            )
+                    except OpenRouterQuotaExhaustedError as exc:
+                        logger.warning("OpenRouter free quota exhausted: %s", exc)
+                        ai_error = f"{ai_error or 'groq-none'}|openrouter-quota-exhausted"
 
                 if triage is None or not triage.worth_pursuing or triage.risk_level == "high":
                     reason = ai_error if triage is None and ai_error else "ai-declined-or-high-risk"
@@ -407,8 +416,11 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
                 logger.warning("Failed to send manual scout summary: %s", exc)
         if tg_client is not None:
             tg_client.close()
-        if ghm_client is not None:
-            ghm_client.close()
+        if openrouter_client is not None:
+            openrouter_client.close()
+        remaining_openrouter = store.remaining_openrouter_requests(
+            scoring.openrouter.max_requests_per_day
+        )
         store.state.last_scout_run = datetime.now(UTC).isoformat()
         store.state.last_scout_summary = {
             "raw_total": raw_total,
@@ -422,6 +434,7 @@ def cmd_scout(settings: Settings, *, send_summary: bool = False) -> int:
             "rate_limited_sources": rate_limited_sources,
             "top_reasons": {k: v for k, v in top_reasons},
             "groq_remaining_today": remaining_groq,
+            "openrouter_remaining_today": remaining_openrouter,
         }
         store.save()
 

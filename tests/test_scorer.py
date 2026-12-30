@@ -84,7 +84,7 @@ def test_prefers_verifiable_code_task_over_docs_only() -> None:
 
 def test_rank_with_dropped_reports_low_score_and_cap_reasons() -> None:
     scoring = load_scoring_config(Path("config/scoring.yaml"))
-    assert scoring.thresholds.min_feasibility_score == 55
+    assert scoring.thresholds.min_feasibility_score == 40
     scorer = FeasibilityScorer(scoring, load_sources_config(Path("config/sources.yaml")))
 
     strong_1 = _candidate(1, reward_usd=200.0, competing_prs_count=0)

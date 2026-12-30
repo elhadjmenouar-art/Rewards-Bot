@@ -12,6 +12,7 @@ from pathlib import Path
 _REGEX_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("telegram_bot_token", re.compile(r"\b\d{8,12}:[A-Za-z0-9_-]{35}\b")),
     ("groq_api_key", re.compile(r"\bgsk_[A-Za-z0-9]{20,}\b")),
+    ("openrouter_api_key", re.compile(r"\bsk-or-v1-[A-Za-z0-9_-]{20,}\b")),
     ("github_pat_classic", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}\b")),
     ("github_pat_fine", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{30,}\b")),
     ("private_key_block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),

@@ -45,6 +45,7 @@ sources:
       - "COLLABORATOR"
     queries:
       - 'is:issue is:open no:assignee label:"bounty" "reward" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
+      - 'is:issue is:open no:assignee label:"bounty" "fix" archived:false -repo:zhangjiayang6835-cyber/bounty-plaza -repo:Bx1-dev/bounty-board -label:"zero-bounty" -label:"$0"'
 
   crypto_stablecoin_bounties:
     enabled: true

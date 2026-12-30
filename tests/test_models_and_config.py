@@ -27,7 +27,21 @@ def test_real_config_files_load_cleanly() -> None:
     assert sources.sources["polar"].enabled is False
     assert scoring.schedule.approval_poll_interval_minutes == 60
     assert scoring.groq.max_requests_per_day <= 100
-    assert scoring.github_models.enabled is True
+    assert scoring.groq.model_chain() == [
+        "openai/gpt-oss-120b",
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-20b",
+    ]
+    assert scoring.openrouter.enabled is True
+    assert "openrouter/free" in scoring.openrouter.models
+    assert all(m == "openrouter/free" or m.endswith(":free") for m in scoring.openrouter.models)
+
+
+def test_openrouter_config_rejects_paid_models() -> None:
+    from bounty_bot.config import OpenRouterConfig
+
+    with pytest.raises(ValidationError, match=":free"):
+        OpenRouterConfig(models=["anthropic/claude-sonnet-4.5"])
 
 
 def test_weights_must_sum_to_100() -> None:

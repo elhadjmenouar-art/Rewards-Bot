@@ -176,11 +176,17 @@ class GroqTriageClient:
         repo_context: str,
     ) -> TriageDraft | None:
         """Ask Groq for a single-pass structured triage + optional small patch draft."""
-        attempts = (
-            (self.config.model, self.config.max_context_chars, True),
-            (self.config.fallback_model, min(self.config.max_context_chars, 9000), True),
-            (self.config.fallback_model, min(self.config.max_context_chars, 6000), False),
-        )
+        chain = self.config.model_chain()
+        attempts: list[tuple[str, int, bool]] = []
+        for idx, model in enumerate(chain):
+            limit = (
+                self.config.max_context_chars
+                if idx == 0
+                else min(self.config.max_context_chars, 9000)
+            )
+            attempts.append((model, limit, True))
+        if chain:
+            attempts.append((chain[-1], min(self.config.max_context_chars, 6000), False))
         self.last_error = None
         self.last_finish_reason = None
 
