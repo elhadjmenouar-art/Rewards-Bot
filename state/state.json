@@ -389,8 +389,8 @@
     "hans1177/jaewoon-games#20742": {
       "issue_key": "hans1177/jaewoon-games#20742",
       "status": "rejected",
-      "updated_at": "2027-01-01T19:52:26+00:00",
-      "last_checked_at": "2027-01-01T19:55:29.510534+00:00",
+      "updated_at": "2027-01-02T06:21:42+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539669+00:00",
       "source": "opire",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
@@ -2213,13 +2213,13 @@
     "XHToken/spark-ace-harness#7": {
       "issue_key": "XHToken/spark-ace-harness#7",
       "status": "rejected",
-      "updated_at": "2027-01-01T14:06:19+00:00",
-      "last_checked_at": "2027-01-01T19:55:29.510622+00:00",
+      "updated_at": "2027-01-02T06:07:48+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539776+00:00",
       "source": "official_repo_bounty",
       "reward_usd": null,
       "payout_network": "UNKNOWN",
       "feasibility_score": 0.0,
-      "reason": "high-comments:104",
+      "reason": "high-comments:105",
       "pr_url": null
     },
     "hanzoai/research#7": {
@@ -6601,6 +6601,174 @@
       "feasibility_score": 0.0,
       "reason": "low-stars:0",
       "pr_url": null
+    },
+    "evhg/padel-matchup#374": {
+      "issue_key": "evhg/padel-matchup#374",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:54+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539594+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "CHIALINGTANG/muse-invite-codes#77": {
+      "issue_key": "CHIALINGTANG/muse-invite-codes#77",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:53+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539649+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "j-jmnz/middle-earth-player#803": {
+      "issue_key": "j-jmnz/middle-earth-player#803",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:45+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539660+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "tagban/xivlegacy-server#913": {
+      "issue_key": "tagban/xivlegacy-server#913",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:41+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539680+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "repo-is-fork",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#7749": {
+      "issue_key": "Ikalus1988/MisakaNet#7749",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:39+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539688+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#7755": {
+      "issue_key": "Ikalus1988/MisakaNet#7755",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:39+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539694+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#7742": {
+      "issue_key": "Ikalus1988/MisakaNet#7742",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:38+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539700+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#7728": {
+      "issue_key": "Ikalus1988/MisakaNet#7728",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:36+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539707+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#7727": {
+      "issue_key": "Ikalus1988/MisakaNet#7727",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:36+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539712+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#7729": {
+      "issue_key": "Ikalus1988/MisakaNet#7729",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:35+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539719+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#7726": {
+      "issue_key": "Ikalus1988/MisakaNet#7726",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:34+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539749+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Ikalus1988/MisakaNet#7724": {
+      "issue_key": "Ikalus1988/MisakaNet#7724",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:34+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539756+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "missing-explicit-reward",
+      "pr_url": null
+    },
+    "Chrispan520/muse-ai-invite-code-india#78": {
+      "issue_key": "Chrispan520/muse-ai-invite-code-india#78",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:32+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539762+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
+    },
+    "spirit-detective-gwent/ffd-d7f7fe8b8c9f49e6#9": {
+      "issue_key": "spirit-detective-gwent/ffd-d7f7fe8b8c9f49e6#9",
+      "status": "rejected",
+      "updated_at": "2027-01-02T06:21:32+00:00",
+      "last_checked_at": "2027-01-02T06:23:31.539768+00:00",
+      "source": "opire",
+      "reward_usd": null,
+      "payout_network": "UNKNOWN",
+      "feasibility_score": 0.0,
+      "reason": "low-stars:0",
+      "pr_url": null
     }
   },
   "pending_approvals": {
@@ -6630,7 +6798,7 @@
     "date": "",
     "requests": 0
   },
-  "last_scout_run": "2027-01-01T19:55:30.020180+00:00",
+  "last_scout_run": "2027-01-02T06:23:32.301200+00:00",
   "last_poll_run": "2026-12-25T10:14:02.031345+00:00",
   "last_scout_summary": {
     "raw_total": 105,
@@ -6654,7 +6822,7 @@
     "source_skipped_seen": {
       "opire": 13,
       "algora_verified_orgs": 4,
-      "official_repo_bounty": 19,
+      "official_repo_bounty": 24,
       "crypto_stablecoin_bounties": 29,
       "taskmarket": 0,
       "taskbounty": 0
@@ -6669,11 +6837,10 @@
     },
     "rate_limited_sources": [],
     "top_reasons": {
-      "low-stars:0": 11,
-      "unsupported-language:Rust": 3,
-      "low-stars:3": 1,
-      "unsupported-language:Go": 1,
-      "low-stars:1": 1
+      "missing-explicit-reward": 9,
+      "low-stars:0": 5,
+      "repo-is-fork": 1,
+      "high-comments:105": 1
     },
     "groq_remaining_today": 60,
     "openrouter_remaining_today": 40
